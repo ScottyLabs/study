@@ -19,7 +19,7 @@ test_temp_root="${RUNNER_TEMP:-/tmp}"
 test_data_dir="$(mktemp -d "${test_temp_root%/}/studystarter-postgres.XXXXXX")"
 test_socket_dir="$(mktemp -d /tmp/studystarter-pg-socket.XXXXXX)"
 test_log_file="${test_data_dir}/postgres.log"
-test_database_url="postgresql://studystarter@127.0.0.1:${test_port}/studystarter_test?schema=public"
+test_database_url="postgresql://studystarter@localhost:${test_port}/studystarter_test?host=${test_socket_dir}&schema=public"
 
 cleanup() {
   local status=$?
@@ -52,14 +52,14 @@ pg_ctl \
   --log="${test_log_file}" \
   --wait \
   start \
-  --options="-h 127.0.0.1 -p ${test_port} -k ${test_socket_dir}"
+  --options="-h '' -p ${test_port} -k ${test_socket_dir}"
 
 createdb \
-  --host=127.0.0.1 \
+  --host="${test_socket_dir}" \
   --port="${test_port}" \
   --username=studystarter \
   studystarter_test
 
 npx prisma generate
 DATABASE_URL="${test_database_url}" npx prisma migrate deploy
-DATABASE_URL_TEST="${test_database_url}" npm run test:integration -- "$@"
+DATABASE_URL_TEST="${test_database_url}" TEST_POSTGRES_SOCKET_DIR="${test_socket_dir}" npm run test:integration -- "$@"
