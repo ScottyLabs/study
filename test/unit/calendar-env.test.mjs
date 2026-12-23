@@ -67,3 +67,25 @@ test("incomplete OIDC credentials never mix with the legacy client's credentials
   assert.throws(() => readEnvironment({ OIDC_CLIENT_ID: "study-dev" }), /AUTH_CLIENT_SECRET/);
   assert.throws(() => readEnvironment({ OIDC_CLIENT_SECRET: "development-secret" }), /AUTH_CLIENT_ID/);
 });
+
+test("environment defaults and port coercion remain stable", () => {
+  assert.equal(readEnvironment().NODE_ENV, "development");
+  assert.equal(readEnvironment().SERVER_PORT, 80);
+  assert.equal(readEnvironment({ SERVER_PORT: "3001" }).SERVER_PORT, 3001);
+  assert.throws(() => readEnvironment({ SERVER_PORT: "not-a-number" }));
+});
+
+test("surrounding whitespace is trimmed from validated environment URLs", () => {
+  const envValues = {
+    ...baseEnvironment,
+    APP_URL: " https://preview.example.com ",
+    OAUTH_RELAY_URL: " https://relay.example.com/oauth2/callback ",
+  };
+  delete envValues.SERVER_URL;
+  delete envValues.BETTER_AUTH_URL;
+  const load = typescriptLoader({}, { process: { env: envValues } });
+  const env = load("src/env.js").env;
+  assert.equal(env.SERVER_URL, "https://preview.example.com");
+  assert.equal(env.BETTER_AUTH_URL, "https://preview.example.com");
+  assert.equal(env.OAUTH_RELAY_URL, "https://relay.example.com/oauth2/callback");
+});

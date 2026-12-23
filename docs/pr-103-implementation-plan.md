@@ -17,6 +17,12 @@ as PR #111; future branch names remain proposals.
   merging this upgrade alone does not remediate the running production service.
   Afterward, decide whether other dependency upgrades (including Zod) deserve
   independent PRs before migrating Kennel.
+- December 23: implement a focused Zod upgrade PR after the Next branch and
+  before the Kennel migration. Remove `@t3-oss/env-nextjs` if investigation
+  confirms it is unused. Defer Axios and Prisma updates to the later full
+  package audit and its focused PRs. Keep the Better Auth investigation in its
+  existing workstream, including the lead's decision whether to update or
+  replace it; do not silently choose either outcome.
 - No platform team assistance is available during this two-week window. Treat
   platform-owner confirmations, production artifact inspection requiring their
   access, and any related mitigations as deferred; do not claim they occurred.
@@ -302,11 +308,142 @@ before the fix; after the fix both dark and light hydration pass while
 preserving the pre-hydration theme. The full unit suite now passes 113 tests
 and a separate TypeScript check passes.
 
+### Next decision: Zod security work versus Kennel first
+
+**Status, December 23:** Next 16 was committed as `519b8ce` on
+`upgrade-next-16`; it has not yet been pushed or reviewed in Forgejo. The
+`upgrade-zod-4` branch starts from that commit and carries forward the
+`pre-kennel-security-triage` research. The lead will
+push and open the Next PR separately. Do not merge or deploy either branch on
+the assumption that the parent PR has passed.
+
+A fresh read-only `npm audit --omit=dev` on this branch reports 36 package
+entries: 4 critical, 12 high and 20 moderate. These are registry matches, not
+proof of production exploitability or of what is present in the deployed Nix
+closure. Production is still on the earlier commit; neither the Next upgrade
+nor a further dependency PR can reach it until deployment works.
+
+**Zod evidence:** Study uses `zod` 3.23.8 directly to validate environment and
+API input. The Calendar POST/PATCH handlers parse JSON and use schemas with
+bounded arrays after eligible-session and origin checks. The
+[high-severity advisory](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)
+lists versions below 4.6.6; its current description and title differ on whether
+the collection is constrained, so do not rely on its wording alone. In a
+small local synthetic check, a Zod 3 array schema limited to one element
+produced 1,001 issues for 1,000 invalid elements; a locally installed Zod 4.6.7
+produced one issue for the same sample. This was not a test against the app or
+production, and does not establish practical exploitability, request-size
+limits, or the actual deployed dependency closure. JSON is parsed before schema
+validation, so a library upgrade alone does not establish a safe body-size
+limit. Review upstream protections and sensible request-size handling separately.
+
+The dependency graph contains more than one Zod: Study's direct 3.23.8,
+Better Auth's nested 4.3.6, and a tooling copy at 4.6.7. Do not assume changing
+the direct dependency repairs all copies. `@t3-oss/env-nextjs` 0.10.1 requires
+Zod 3; a tracked-source search found no imports or `createEnv` calls, and the
+actual environment schema lives in `src/env.js`. Its removal is a candidate,
+not yet an approved decision. Verify all consumers, lock resolution, and
+behavior before removing or upgrading it; do not force a global Zod override
+across incompatible dependencies.
+
+| Option for lead decision | Advantage | Cost and open questions |
+| --- | --- | --- |
+| A. Focused Zod 4 investigation/PR first, then Kennel (recommended if it stays bounded). | Addresses a high-rated library issue in input validation, preserves separate review, and validates the eventual deployable graph before platform work. | Delays restoring deployment; migration can change validation and error behavior, and a Zod-only PR cannot patch the running service. The Better Auth copy and request-size handling still need separate review. |
+| B. Kennel first, then Zod. | Restores the ability to deploy and preview the already-committed Next security upgrade sooner. | May put an updated platform online with the existing Zod issue. Explicitly accept and record the temporary risk; require prompt follow-up and verify ingress protections when accessible. |
+| C. Investigate Zod and Kennel concurrently in independent stacked branches; choose merge order after evidence. | Avoids blocking platform research on a major-version experiment and lets the lead compare readiness. | More branch/lock coordination. Never merge a child before its parent; rebase or rebuild and revalidate every PR after parent changes. |
+
+**Lead-approved Zod PR:** compare Zod 3 and a current patched Zod 4
+against the project's real environment, group/profile, and Calendar schemas;
+write acceptance tests for valid and invalid input, bounds, defaults, coercion,
+error handling and the small oversized-array case. Remove the t3 dependency if
+the no-consumers investigation is confirmed; review Better Auth's separate Zod
+copy without choosing its separate investigation's outcome, and perform a
+strict-peer clean install, dependency-graph/audit review, unit/integration
+tests, TypeScript, local app and Nix packaging checks. Review request-body
+limits separately; don't assume `.max()` is a substitute. Preserve behavior and
+do not change authentication or database schemas as part of this PR.
+
+**Other candidates:** Axios 1.7.7 and its `form-data` 4.0.1 dependency have
+registry advisories. Study's only direct Axios use found is a fixed-URL course
+catalog GET, used in profile/course flows; direct multipart usage was not found,
+but transitive/runtime usage and installed closure require verification. A
+later full package audit can compare upgrading Axios with replacing this one use
+with `fetch`, explicitly preserving HTTP error behavior and tests. Better Auth 1.5.6
+also has critical-rated alerts; the two previously checked require plugins not
+enabled in Study. Review all remaining advisories and upgrade compatibility
+as a separate investigation/PR, including the lead's update-versus-replace
+decision. Vite 8.3.0 is the transform and module tooling used by Vitest and
+`@vitejs/plugin-react` for the unit and integration suites; `npm run dev` and
+production use Next, not a Vite dev server. The dependency graph includes it
+through Vitest and the React plugin, and Better Auth has an optional Vitest peer;
+its presence in npm's production graph is not proof of deployed use. Its
+network-exposed-development-server advisory remains a separate consideration
+for the package audit. Prisma packaging compatibility is an input to Kennel
+design; a Prisma update belongs to the later full package audit. None of these
+audit labels alone establishes that an upgrade must precede Kennel.
+
+**Lead decisions:** Zod first, then Kennel; remove the apparently unused t3
+package if verified. Candidate implementation details and rollout choices
+remain lead-owned. Axios and Prisma are deferred to the later package audit;
+Better Auth's update-versus-replace investigation retains its workstream.
+
+**Implementation research:** `git grep` at the Next parent commit found the t3
+package only in `package.json` (apart from its lockfile); `src/env.js` uses Zod
+directly. Zod 4 also changes some validation semantics. A local comparison
+shows UUID-shaped nonstandard Calendar attempt IDs accepted by the old schema
+can be rejected by Zod 4; Prisma's `CalendarAuthAttempt.id` defaults to a UUID,
+but existing stored values were not inspected. Unsafe-integer group seat counts
+previously passed Zod 3's integer check but fail Zod 4's; the database column is
+an integer. The lead chose Zod 4's stricter UUID and safe-integer validation;
+test standard Prisma-generated attempt IDs and rejection of nonstandard IDs
+and unsafe seat counts. Existing database values have not been inspected.
+Add tests against actual application schemas and routes, including bounded
+arrays and environment defaults, before and after migration.
+
+Comparing the actual Calendar event schema under both library versions also
+found that Zod 3 accepts an offset such as `+0000`, while Zod 4 rejects that
+format. The sampled `Z` and `+00:00` forms behaved identically. The lead chose
+Zod 4's stricter offset format; regression tests cover accepted and rejected
+forms. Study's current Calendar client emits `toISOString()` values ending in
+`Z`, though external inputs and stored values have not been inventoried.
+An additional comparison found that Zod 3 preserves whitespace around a URL
+while Zod 4 trims it on successful validation; this can affect validated
+environment values. The lead chose Zod 4's URL normalization; regression tests
+cover the actual environment schema, including the provisioned `APP_URL` mapping.
+The sampled ordinary group-create inputs and outputs match across versions;
+the approved unsafe-integer rejection is an intentional exception.
+
+**Implementation progress:** the tracked-source search confirmed the unused
+T3 package and it was removed; the direct Zod dependency now targets 4.6.7.
+A clean `npm ci --strict-peer-deps` succeeds, and `npm ls zod` shows all
+currently installed consumers, including Better Auth, deduplicated to 4.6.7.
+The Zod 3 baseline passed newly added group/profile API, Calendar event and
+environment contract tests; with Zod 4 the same contracts and the lead-approved
+stricter UUID and unsafe-integer tests pass. Real Calendar attendee and reminder
+schema tests cover small oversized arrays without per-item issue lists. This is
+not a request-body-size limit or evidence of the deployed service's exposure.
+Verification on December 23: strict-peer clean install succeeded; 141 unit and
+7 PostgreSQL integration tests passed using CI-pinned Node/PostgreSQL; a
+combined `npm run test:all`, separate TypeScript check and the Next production
+build passed. The build still
+uses the pre-existing `ignoreBuildErrors`, so the independent typecheck is
+important. A local standalone server with dummy configuration returned healthy
+and successful homepage/session responses and the expected signed-out login
+redirect. No real Keycloak sign-in or Calendar flow was tested. The updated Nix
+npm dependency hash was computed and the Linux package dry-run evaluated; no
+Linux build or deployment occurred. The read-only production-dependency audit
+now reports 33 package entries (4 critical, 9 high, 20 moderate), with Zod and
+the removed t3 package absent; other advisories remain. These counts do not
+establish actual production exposure. Forgejo CI, real local flows, and review
+of the stricter UUID behavior against existing data remain outstanding.
+
 ### Evaluation and rollout sequence
 
 1. Complete the focused Next 16 PR first as specified above. Continue only
    independently accessible security and platform research; platform-owner
    coordination is unavailable for the next two weeks.
+1. Complete the focused Zod PR, stacked on the Next branch and subject to its
+   merge and CI results; verify both branches before choosing merge order.
 1. Produce comparable full-repository npm and pnpm prototypes on isolated
    throwaway branches or copies, with no real deployment and no lock updates
    that mix unrelated framework upgrades. Evaluate setup, exact package graph,
@@ -897,12 +1034,12 @@ diff.
 
 ## Workstream 8: authentication follow-up
 
-**Status: preserve the current architecture; triage security advisories now.**
-Better Auth, Keycloak, session tables, and behavior remain in place while the
-advisory applicability and remediation options are assessed. A library update
-requires a lead-approved plan and tests. No replacement or database migration
-implementation plan exists; consider one separately only if a concrete need
-warrants it.
+**Status: separate investigation/PR; no replacement is approved.** Better Auth,
+Keycloak, session tables, and behavior remain in place during the Next, Zod,
+and Kennel work. This workstream investigates the package and relevant
+advisories, then presents the lead with evidence and options to keep/update or
+replace it. Any library update, replacement, or database migration requires a
+lead-approved plan and tests. Do not preselect an architecture in the Zod PR.
 
 ## Decision and evidence log
 

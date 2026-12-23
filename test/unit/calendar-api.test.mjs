@@ -71,6 +71,15 @@ test("Calendar mutations reject foreign and absent Origin headers", async () => 
   assert.deepEqual(f.calls[0], ["student-1", "session-1"]);
 });
 
+test("attempt status accepts standard UUIDs and rejects nonstandard UUID-shaped IDs", async () => {
+  const f = apiFixture();
+  const valid = await f.api.request("/attempts/550e8400-e29b-41d4-a716-446655440000");
+  assert.equal(valid.status, 200);
+  assert.deepEqual(await valid.json(), { status: "success" });
+  const invalid = await f.api.request("/attempts/11111111-1111-1111-1111-111111111111");
+  assert.equal(invalid.status, 400);
+});
+
 test("event routes validate input before invoking Google with the current user", async () => {
   const f = apiFixture();
   const headers = {
