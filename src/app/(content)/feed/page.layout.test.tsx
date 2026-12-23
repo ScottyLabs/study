@@ -55,7 +55,7 @@ const stylesheetPath = path.resolve(
 function lastRuleBody(css: string, selector: string) {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const matches = [...css.matchAll(new RegExp(`${escaped}\\s*\\{([^}]*)\\}`, "g"))];
-  return matches.length ? matches[matches.length - 1][1] : null;
+  return matches.at(-1)?.[1] ?? null;
 }
 
 describe("feed page filter bar layout", () => {

@@ -63,7 +63,7 @@ test("creation offers optional invitations and preserves created group data", as
     await screen.findByRole("heading", { name: "Group created!" }),
   ).toBeVisible();
   expect(mocks.dispatch).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("button", { name: "Invite classmates" }));
+  await user.click(await screen.findByRole("button", { name: "Invite classmates" }));
   expect(mocks.share).toHaveBeenCalledWith({
     title: "Study 15-213 with me",
     text: "Anyone want to study for the 15-213 exam? Join here:",

@@ -20,7 +20,8 @@ export default function RootLayout({
   return (
     <ReduxProvider>
       <PostHogProvider>
-        <html lang="en" className={GeistSans.variable}>
+        {/* The inline script applies the saved theme before React hydrates. */}
+        <html lang="en" className={GeistSans.variable} suppressHydrationWarning>
           <head>
             <script
               dangerouslySetInnerHTML={{

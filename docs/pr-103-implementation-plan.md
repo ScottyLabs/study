@@ -5,39 +5,350 @@ need the project lead's input before their dependent implementation begins.
 
 This document builds on [the decomposition and decision record](pr-103-decomposition-plan.md),
 including the developer's answers there. Update it as evidence and decisions
-arrive; the sequence and implementation may change. The CI branch has been
-created locally; other branch names remain proposals.
+arrive; the sequence and implementation may change. The CI branch was merged
+as PR #111; future branch names remain proposals.
 
 ## Goals and decisions already made
 
-- Restore reliable Kennel preview deployments after the platform change and
-  identify the smallest project-specific changes needed.
+- December 22: make Next.js 16 the first focused PR, before Kennel migration.
+  Keep npm and the existing development and CI setup; migrate only what Next 16
+  requires. Verify tests, Forgejo CI and local app behavior before merging.
+  Preview and production deployment remain blocked until a later Kennel PR;
+  merging this upgrade alone does not remediate the running production service.
+  Afterward, decide whether other dependency upgrades (including Zod) deserve
+  independent PRs before migrating Kennel.
+- No platform team assistance is available during this two-week window. Treat
+  platform-owner confirmations, production artifact inspection requiring their
+  access, and any related mitigations as deferred; do not claim they occurred.
+- Restore reliable Kennel preview and production deployments and establish a
+  maintainable platform and contributor workflow for the team.
 - Keep the project-owned Forgejo unit and integration workflow as the CI gate
-  for now (choice A). Investigate and repair its current failures.
+  for now (choice A). The CI repair is merged in PR #111.
 - Railway is no longer used by this project. Verify the old workflow's actual
   use, then prepare its removal separately from the Kennel migration.
-- Retain Better Auth and Keycloak during this work. Investigate auth separately
-  after the platform work, without assuming replacement is needed.
+- Retain the Better Auth and Keycloak architecture during platform work.
+  Triage applicable advisories promptly; any library update or architecture
+  replacement requires its own lead-reviewed decision.
 - Record #103's other modernization and refactoring changes for later review;
   if needed, each receives its own human-guided PR.
 - Obtain the project lead's decisions on design alternatives before implementing
   them. The recommendations below are proposals, not choices on the lead's behalf.
 
+## Long-term direction for the two-week maintenance window
+
+The lead has clarified that this window can accommodate meaningful changes to
+the team's setup. Prefer a coherent, maintainable target architecture over
+retaining existing tools merely to minimize the first diff. Continue splitting
+work into reviewable steps, but do not mistake a temporary compatibility bridge
+for the desired final design. All target-architecture choices remain subject to
+the lead's approval.
+
+### Proposed target architecture
+
+| Area | Long-term proposal | Reason and unresolved trade-off |
+| --- | --- | --- |
+| Platform and onboarding | Pursue Kennel's supported flake module and standard Nix/Lix, `nix develop` and Pitchfork workflow, subject to full-project validation. | The lead chose consistency with ScottyLabs and accepts WSL2 as the Windows development path. Investigate Intel Mac support separately if needed. Package manager and app changes remain separate decisions. |
+| JavaScript runtime | Run the Next application, Vitest, and Prisma with Node. | This matches the existing app and #103 already uses Node for its server and integration tests. A package-manager change does not itself require changing the application runtime. |
+| Package manager | Evaluate Node + pnpm as the leading platform-aligned candidate, against a properly integrated Node + npm alternative. Do not decide solely from an evaluation-only prototype. | Kennel's current Node module and pnpm build helper provide shared maintenance, while npm is familiar and already works. Migrating changes locks, scripts, installs, and potentially the standalone/Prisma package layout. See the comparison below. |
+| Nix inputs | Prefer one reviewed, lockfile-pinned Kennel/nixpkgs set if the app package and Prisma engines work with it. | Reduces version drift and follows the platform's intended configuration. Keep separate pins only if testing demonstrates a concrete compatibility need, and document the owner and exit plan. |
+| CI and checks | Retain Study's separate, explicit unit and integration jobs; add genuine platform-required network/security checks once understood and approved. | Project tests remain visible and failures stay attributable. The platform checks, nixbot builds, deployment status, lint, and typecheck need explicit ownership and failure policy. |
+| Deployment and data | Declare the service and PostgreSQL resource through the supported manifest; preserve Better Auth, Ricochet, Calendar and existing data during the migration. | The deployment must be reproducible and observable by commit, with a tested preview, database continuity and rollback. Auth library maintenance is separate from replacing the auth architecture. |
+| Maintenance | Establish tested updates for Nix inputs, Node, packages, security advisories, documentation, and supported developer systems. | The team needs a repeatable way to keep this working during the semester, not just a one-time migration. |
+
+Except for the chosen Next 16 upgrade and Nix/WSL direction, these are
+recommendations, not approvals. Do not remove `devenv`, switch package managers,
+change required checks, upgrade Better Auth independently, or alter deployment
+resources until the lead chooses the relevant design.
+
+### Package manager and runtime comparison
+
+The team's decision is about dependency installation and developer tooling as
+well as Nix packaging. Next.js supports both npm and pnpm in its
+[installation guide](https://nextjs.org/docs/app/getting-started/installation).
+
+| Option | Long-term advantages | Costs and proof required |
+| --- | --- | --- |
+| **Node + pnpm** | Aligns with Kennel's current `scottylabs.node` module and `buildPnpmPackage` helper, potentially reducing local Nix integration to maintain. pnpm supports a locked dependency graph and controls for dependency build scripts. | Study currently embeds npm and `package-lock.json` in CI, test runners, Prisma version checks, docs and the Nix build. Test the lock conversion without unintended version changes, Prisma lifecycle scripts, Next standalone output, symlink/native addon handling, and clean installs on the supported systems, including Windows via WSL2. The shared helper's default output installation must be checked against Study's standalone server and migration wrapper. The inspected Kennel helper selects Node 24 and pnpm 12, not Study's current Node 22; assess version compatibility explicitly. |
+| **Node + npm** | Familiar existing scripts and dependency lock; Nix's `buildNpmPackage` is established and the current package evaluated as a Kennel service in the limited prototype. Avoids a lock migration. | Kennel's `scottylabs.node` integration currently expects pnpm and rejects `package-lock.json` when enabled. Study would own a small npm shell/build/check integration and maintain its compatibility as Kennel evolves. We have not yet built that integrated design on Linux. |
+| **Deno tooling with Node where needed** | Uses Kennel's Deno conventions and build helper, as #103 attempts, and could align with projects using Deno-native tooling. | Adds runtime and package-layout complexity to a Node/Next/Prisma project; #103 still runs Node for important paths. Deno's [Node compatibility documentation](https://docs.deno.com/runtime/fundamentals/node/) notes special handling for native addons and lifecycle scripts. Its suitability here must be proven rather than inferred from its feature list. |
+
+**Recommendation for exploration:** prototype the two Node options against the
+same behavior and acceptance matrix, then make a lead-owned decision. Favor
+pnpm if its platform integration works cleanly without compromising the
+project's tests, Prisma migration, or deployment. Favor npm if the pnpm helper
+requires more project-specific exceptions than a maintainable npm integration.
+Neither conclusion follows from package-manager popularity or a single Nix
+evaluation. Do not adopt Deno merely to match #103.
+
+**Initial pnpm experiment (December 21):** In an isolated tracked-file copy,
+`pnpm import` using Kennel's Node 24 and pnpm 12.9 generated a lockfile from
+the npm lock. A subsequent frozen install did not complete successfully:
+pnpm reported ignored dependency build scripts for Prisma and other packages
+and exited with `ERR_PNPM_IGNORED_BUILDS`. The project's own `prisma generate`
+postinstall did run, but that does not establish that all required dependency
+scripts ran or that the resulting installation is correct. A future prototype
+must review and explicitly configure any necessary approved scripts, compare
+the resolved dependency graph, and rerun a clean install and full tests. This
+experiment was on macOS, retained npm files, and did not test a Nix build or
+deployment; it is not a completed migration or proof of parity.
+
+Kennel's inspected Node module also configures a Vitest hook using
+`vitest run --passWithNoTests`; it does not by itself establish Study's
+unit-first, database-backed-integration-second contract. If adopting the module,
+explicitly check discovery, required database setup, failure propagation,
+duplicate execution, and no-tests behavior. Preserve the explicit Forgejo
+test jobs until a separately approved replacement proves equivalent.
+
+### Security and reliability triage: start now
+
+On December 21, 2026, a read-only `npm audit --omit=dev` of the current
+`package-lock.json` reported 39 dependency entries: 5 critical, 14 high, and
+20 moderate. It flagged direct dependencies including Next `14.2.35` and
+Better Auth `1.5.6`; the same application lock is present at the production
+commit that Kennel reported running. These are registry advisory matches and
+propagated dependency ratings, **not** proof that a specific deployed code path
+is exploitable. `--omit=dev` does not by itself prove every listed package is
+in the deployed standalone closure. Advisories and ranges can change.
+
+Triage the direct high/critical findings promptly: record advisory, resolved
+version, affected feature/preconditions, whether Study enables that feature,
+exposure and deployment relevance, patched versions, mitigation and tests.
+Examples to assess include the [Next.js advisory GHSA-2xp9-vwfh-vxw4](https://github.com/advisories/GHSA-2xp9-vwfh-vxw4)
+and [Better Auth advisory GHSA-965c-763c-88jm](https://github.com/advisories/GHSA-965c-763c-88jm).
+Confirm the actual deployed closure and use of affected features before
+claiming impact. If a finding is materially applicable, discuss mitigation and
+prioritization with the lead promptly; the pending deployment may prevent even
+a tested fix from reaching production. An appropriate, reviewed Better Auth
+upgrade or patch is distinct from replacing its architecture. Do not run
+`npm audit fix` or make a major upgrade automatically.
+
+Also plan to resolve the existing typecheck and lint errors and the current
+Next configuration's `ignoreBuildErrors` and `ignoreDuringBuilds` settings.
+Choose when to make those checks required after establishing a clean baseline;
+do not make a broken check green by silently excluding files.
+
+#### Initial critical-advisory triage: December 22, 2026
+
+A fresh read-only `npm audit --omit=dev` still reports 39 affected package
+entries: 5 critical, 14 high and 20 moderate. Counts are package entries, not
+39 proven exploitable defects. npm's production graph is not the same as the
+deployed standalone artifact. No active security testing was performed.
+
+| Registry severity and package | Evidence and preliminary applicability | Follow-up |
+| --- | --- | --- |
+| Critical: Next.js `14.2.35` | The lock matches three critical Next advisories. [GHSA-p293-qw3h-jr36](https://github.com/advisories/GHSA-p293-qw3h-jr36) requires Windows hosting; the existing Nix package targets Linux, though actual host details should be confirmed. [GHSA-2xp9-vwfh-vxw4](https://github.com/advisories/GHSA-2xp9-vwfh-vxw4) and [GHSA-2464-fhr4-w9xw](https://github.com/advisories/GHSA-2464-fhr4-w9xw) concern image processing. Study uses `next/image`, its configuration does not disable optimization, and its npm lock does not list `sharp`. That absence does not prove what the deployed artifact loads or that the endpoint is safe. | Prioritize non-invasive inspection of the exact deployed artifact, Next's actual image handler, libraries and ingress. Ask the platform owner to confirm runtime and any mitigation. Assess supported patched versions and upgrade impact; do not infer a complete fix from one advisory. |
+| Critical: Better Auth `1.5.6` | The [Magic Link advisory](https://github.com/advisories/GHSA-965c-763c-88jm) requires Magic Link plus OAuth, and the [provider advisory](https://github.com/advisories/GHSA-pw9m-5jxm-xr6h) requires legacy OIDC-provider or MCP plugins. At the running source commit, `src/lib/auth.ts` configures generic OAuth and Next cookies, not those plugins; it also selects cookie-backed state. The specified plugin preconditions are not present in this configuration. | Check any separately deployed auth service and other Better Auth advisories; assess a supported update independently of replacing the authentication architecture. Do not mark the whole library safe based on two advisories. |
+| Critical: `vite` `8.3.0` | [GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7) concerns a network-exposed Vite development server. npm includes Vite via Better Auth's Vitest dependency even in the production dependency graph; Study runs Next, not a documented Vite server. Actual artifact contents and any separately exposed dev server remain unverified. | Avoid exposing unpatched Vite development servers. Check the resolved graph and plan a compatible fixed version; do not conclude production exposure from npm's classification alone. |
+| Critical: `cross-spawn` `7.0.6` | [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) concerns Windows batch-file execution. The intended production and WSL2 processes run on Linux; native Windows runs and actual runtime paths have not been inventoried. | Update the affected dependency where practical and validate dependency paths; do not treat the Windows-specific condition as evidence of a Linux production exploit. |
+| Critical: `form-data` `4.0.1` | [GHSA-fjxv-7rqg-78g4](https://github.com/advisories/GHSA-fjxv-7rqg-78g4) has specific multipart-request preconditions. npm lists it under Axios. The only direct Axios application use found is a GET for a fixed course API URL; this does not rule out use through other libraries or actual deployed code. | Trace runtime dependencies and multipart usage before judging applicability; evaluate a tested dependency update. |
+
+The currently served commit `2eef5b0` and current `main` have identical
+`package.json`, lockfile, Next config, Better Auth config and Nix package source.
+This establishes source/lock parity, not that production's exact dependency
+closure or environment has been verified. Other high-severity findings,
+including Axios and Next, remain to be triaged. Review a safe upgrade and
+mitigation path with the lead; platform-owner coordination is unavailable for
+the next two weeks. No fix has yet reached production.
+
+**Deployment status recheck:** on December 22 the read-only Kennel branch
+endpoint still returned `a9c72c0` pending with no failure stage, and reported
+the older `2eef5b0` service running and healthy. Forgejo's public commit
+statuses report successful nixbot evaluation and a successful build with
+**zero attributes built**. [Nixbot build 94](https://nixbot.scottylabs.org/repos/gitea/ScottyLabs/study/builds/94)
+likewise lists no attributes. The current source flake has no `checks` outputs
+and does not expose Kennel's expected `checks.<system>.kennel` manifest. This
+corroborates an empty build, not a successful application build, and strongly
+supports a missing-artifact explanation for the pending deployment. It does not
+prove the exact deployed Kennel revision or rule out additional issues.
+
+The inspected Kennel architecture documentation describes a 15-minute
+missing-artifact timeout, but the observed request remains pending much longer.
+Do not assume that source describes the deployed version or its actual timeout
+behavior. Kennel logs and deployed platform revision require access not
+currently available; defer the platform-owner request until people return.
+The lead has decided to complete the Next upgrade PR before the Kennel migration;
+the running production service will not receive that upgrade until deployment
+is restored. Do not alter live resources during triage.
+
+#### Follow-up: upgrade choices and remaining exposure checks
+
+**Next.js support:** as checked December 22, the [Next.js support policy](https://nextjs.org/support-policy)
+lists 14 as unsupported, 15 as maintenance-supported through January 31, 2027,
+and 16 as active LTS. Registry metadata listed 15.5.31 and 16.5.3 as available;
+an audit recommendation is not by itself proof either resolves every advisory
+or is compatible with this project. Recheck current releases and advisories
+when selecting a version.
+
+| Choice for lead review | Benefit | Costs and checks |
+| --- | --- | --- |
+| A. Migrate directly to a reviewed current Next 16 release (recommended target to investigate). | Active support and avoids migrating through a version with only weeks of remaining support. | Requires a real major-version migration and careful compatibility tests. React, Better Auth, Geist, lint tooling, caching, image processing and standalone Nix deployment all need verification. |
+| B. Use a reviewed patched Next 15 release as a time-bounded bridge. | May reduce the initial jump if direct migration proves blocked; fixes can potentially ship earlier. | Requires an explicit owner and Next 16 deadline before January 31, 2027; two migrations may consume more effort. Verify that the chosen patch actually covers all relevant advisories and that the deployment path works. |
+| C. Stay on 14 temporarily with a platform-owner-reviewed mitigation while preparing the upgrade. | May reduce immediate deployment churn if release capability is blocked. | Unsupported and not a complete vulnerability fix; suitable only as a documented, time-limited risk decision, with confirmed mitigations and ownership. |
+
+**Concrete migration inventory:** Study uses synchronous `headers()` in
+`src/lib/auth.ts`, synchronous `searchParams` in `src/app/login/page.tsx`, and
+synchronous route `params` in `src/app/groups/[groupId]/page.tsx`. Next 15
+introduces asynchronous request APIs, with temporary compatibility; Next 16
+removes synchronous access. Update tests and verify sign-in redirects, protected
+pages and group links, not just compilation. The current `geist` 1.3.0 package
+declares a Next peer range below 15; its usage in `src/app/layout.tsx` needs a
+compatible version or a lead-approved replacement. `next lint` is removed in
+Next 16; the current ESLint 8 configuration needs a reviewed migration (registry
+metadata for `eslint-config-next` 16.5.3 requires ESLint 9 or newer). The
+Next 16 package declares React 18.2+ or 19 as peer-compatible, but that alone
+does not establish App Router, React, library or end-to-end compatibility.
+Review the [15](https://nextjs.org/docs/app/guides/upgrading/version-15) and
+[16](https://nextjs.org/docs/app/guides/upgrading/version-16) migration guides,
+including changed caching behavior. Do not enable new framework features as
+part of the security update without a separate decision.
+
+**Additional high-rated triage:**
+
+- [Next GHSA-c4j6-fc7j-m34r](https://github.com/advisories/GHSA-c4j6-fc7j-m34r)
+  concerns self-hosted Node servers and WebSocket upgrade handling. The
+  production source packages a standalone Node server behind platform routing;
+  whether untrusted upgrade requests reach it and applicable network egress
+  controls are unknown. Ask the platform owner promptly to inspect ingress and
+  consider the advisory's documented mitigations, without applying changes
+  without approval. This is a potential exposure, not a confirmed exploit.
+- [Zod GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)
+  matches the locked Zod 3 version. Calendar event endpoints parse incoming
+  JSON and validate arrays with length constraints, after eligible-session and
+  origin checks. Confirm upstream body-size limits and evaluate actual Zod 3
+  behavior and advisory applicability in isolated tests; do not assume a
+  schema `.max()` limits request parsing or that this proves exploitability.
+  A move to Zod 4 may impact the older `@t3-oss/env-nextjs` integration.
+- The [Better Auth account-linking advisory](https://github.com/advisories/GHSA-g38m-r43w-p2q7)
+  requires email/password login in addition to OAuth; `src/lib/auth.ts` does not
+  enable that mode. This is not a general clearance for other auth advisories.
+
+**Artifact access:** the locally evaluated Nix derivation has a predicted
+output path, but that output is not present in the local Nix store. This is not
+an inspection of the running host's package. The public Kennel branch response
+does not identify the deployed store closure or process environment. Ask a
+platform owner for the deployed commit and store path, image-processing
+libraries actually loaded, ingress/egress and request-size protections, Kennel
+revision and logs. Do not request secrets or run active exploit tests.
+
+**Lead decision:** migrate directly to Next 16 in a focused PR on the existing
+npm and CI setup, without migrating Kennel. Keep necessary framework-related
+dependency and API changes in scope; other upgrades need a separate decision.
+Preserve the Nix package's ability to build where possible, without declaring
+this a Kennel migration or claiming deployment works.
+
+**Implementation and acceptance checklist:**
+
+1. Create a focused branch from `main`, preserving the existing living-plan
+   edits. Record baseline tests and any pre-existing lint/type errors.
+1. Update Next and strictly necessary compatible dependencies, adapt removed
+   and asynchronous APIs, and add regression tests for changed behavior.
+   Preserve auth, Calendar, data, and routing semantics.
+1. Run clean install, unit and PostgreSQL integration suites, standalone
+   production build, relevant lint/type checks, and local app smoke checks.
+   Record unavailable external services, credentials or platform-specific
+   checks rather than assuming success. Verify Forgejo CI after PR creation.
+1. Review diff and dependency/security audit. Merge only after the lead confirms
+   tests, CI and local app work. Neither a passing PR nor a merge deploys it;
+   production stays on its old commit until Kennel is fixed.
+1. Reassess independent dependency PRs, then return to Kennel migration. Obtain
+   unavailable platform-owner information once people return if still needed.
+
+**Migration baseline:** on the focused `upgrade-next-16` branch, the original
+unit suite passed (109 tests) and the original integration suite passed (7 tests,
+with a temporary PostgreSQL instance outside the sandbox). Before migration,
+`tsc --noEmit` reported one error in `feed/page.layout.test.tsx`; lint reported
+six existing errors and three warnings with dummy configuration values. The
+Next 16 App Router upgrade also requires React 19-compatible React Redux,
+Redux Toolkit, date-picker, select, Geist, and ESLint packages; include and
+verify these compatibility updates without mixing unrelated package work.
+ESLint 10 is current, but the Next 16.5.3 lint config's `eslint-plugin-import`
+peer dependency rejects it under strict npm resolution. Use compatible ESLint 9
+for this migration without overriding peers; track its unsupported status and
+revisit the toolchain when the upstream dependency supports ESLint 10.
+
+**In-progress verification:** the upgraded unit suite passed 111 tests and the
+PostgreSQL integration suite passed 7 using both local and CI-pinned Nix tools.
+The date-picker regression also verifies date selection. TypeScript passed after correcting the
+pre-existing test indexing error. Both default Turbopack and webpack production
+builds passed outside the sandbox; the existing `ignoreBuildErrors` option means
+build success alone is not typecheck coverage. A standalone server and the dev
+server both returned 200 for health and homepage and redirected signed-out
+`/login`, using dummy local configuration. This is not a verified real login,
+Calendar integration, or production deployment. The updated lint command runs
+but reports existing/newly surfaced issues; do not claim a clean lint result.
+The local Nix npm dependency hash was recomputed and the Linux package dry-run
+evaluated, but the package was not built and Forgejo CI has not been verified.
+A December 22 production-dependency audit
+of the candidate lock reports 36 package entries (4 critical, 12 high,
+20 moderate), including Better Auth, Zod and Axios; Next was no longer listed.
+These numbers do not characterize the currently deployed artifact.
+The lead chose to keep the `AGENTS.md` file automatically generated by the
+Next 16 development server rather than disable that standard behavior.
+On December 23 the commit hook rejected two non-ASCII characters in Next's
+generated managed text. The lead approved excluding only root `AGENTS.md` from
+the `block-ai-slop` hook in `devenv.nix`; other hooks still apply. The generated
+block is rewritten by `next dev`, so manually replacing the characters would
+not be durable. Reassess this local devenv setting when migrating to Kennel.
+
+**Local validation finding:** the lead observed a root `<html>` hydration warning
+when dark mode is saved. The existing inline script intentionally adds `dark`
+before hydration to avoid a light-theme flash, so server HTML and the browser's
+initial DOM differ. Preserve that behavior and apply Next's documented targeted
+hydration-warning escape hatch to the root element, with regression coverage
+for dark/light hydration; this does not suppress warnings in descendants. Have
+the lead verify the fix in their browser before treating local validation as
+complete. The regression test reproduced the original warning for dark mode
+before the fix; after the fix both dark and light hydration pass while
+preserving the pre-hydration theme. The full unit suite now passes 113 tests
+and a separate TypeScript check passes.
+
+### Evaluation and rollout sequence
+
+1. Complete the focused Next 16 PR first as specified above. Continue only
+   independently accessible security and platform research; platform-owner
+   coordination is unavailable for the next two weeks.
+1. Produce comparable full-repository npm and pnpm prototypes on isolated
+   throwaway branches or copies, with no real deployment and no lock updates
+   that mix unrelated framework upgrades. Evaluate setup, exact package graph,
+   current tests, native binaries, standalone output, migration wrapper,
+   platform hooks and checks, and a Linux build for each. Compare results and
+   present them to the lead.
+1. After the lead chooses the target, write concrete PR boundaries and test
+   plans. Each mergeable intermediate commit must retain working CI and a
+   reproducible package. If package-manager and Kennel changes depend on one
+   another, use explicitly stacked branches and validate the combined result
+   before deciding merge order; do not leave `main` between incompatible locks
+   and build commands.
+1. Verify the chosen target on the supported developer systems and Linux, then
+   use a real PR preview to test health, sign-in/sign-out, session continuity,
+   representative group actions and Calendar relay/connection behavior. Add
+   tests for observed gaps and document a new-contributor setup walkthrough.
+1. Confirm safe production rollout, database backup/restore ownership,
+   migrations and rollback with the lead and platform owner. Record the running
+   commit before and after release. Merge/deploy only under the agreed gates.
+1. Finish Railway cleanup and other justified upgrades as independent work;
+   record ownership and a review cadence for dependencies and platform pins.
+
+**Lead input needed:** preferred npm-versus-pnpm approach after evaluation,
+tolerance for a shared platform CI workflow alongside Study's tests, and the
+desired priority/coordination for security triage. More detailed choices remain
+in workstream 2; approval of the Nix/WSL direction does not approve those other
+recommendations.
+
 ## Evidence collected so far
 
-As checked on December 21, 2026, remote `main` is `2eef5b0` and #103's head is
-`3af69ee`. Recheck both before creating a branch.
+As checked on December 21, 2026, remote `main` is `a9c72c0` (merged PR #111)
+and #103's head is `3af69ee`. Recheck both before creating a branch.
 
 1. **Current CI:** `main` contains `.forgejo/workflows/test.yml`, which runs on
    PR open/reopen/synchronize, runs unit tests first, and runs PostgreSQL-backed
    integration tests after unit success. The [recent runs](https://git.cmu.dev/ScottyLabs/study/actions)
    confirm `test.yml` was invoked for ordinary PRs. Runs #223-225 failed and
    #226 was cancelled; run #200 succeeded on October 31. In [run #225](https://git.cmu.dev/ScottyLabs/study/actions/runs/225),
-   unit passed and integration failed. Subsequent log inspection identified the
-   immediate failure in #225 and #224: `devenv: command not found` during the
-   integration job, before integration tests ran. Other failures have not all
-   been examined. Required branch-protection settings have not been verified;
-   the unauthenticated API returned HTTP 401.
+   unit passed and integration failed. Logs for #225 and #224 show `devenv: command not found` before integration tests ran. The merged CI repair was
+   verified on Forgejo in [run #228](https://git.cmu.dev/ScottyLabs/study/actions/runs/228):
+   109 unit tests and 7 integration tests passed. Required branch-protection
+   settings have not been verified; the unauthenticated API returned HTTP 401.
 1. **Old Railway workflow:** `.github/workflows/test-and-deploy.yml` is the only
    tracked file under `.github` on current `main`. It contains Railway deploy
    jobs and a push-triggered test flow. Forgejo has historical runs of a
@@ -55,6 +366,12 @@ As checked on December 21, 2026, remote `main` is `2eef5b0` and #103's head is
    `customDomain`. #103 imports that flake module and declares `services.web`.
    This is a credible mismatch to investigate, not proof of the exact preview
    failure or proof that every #103 change is required.
+   PR #111 received no `kennel/deploy` status or preview comment. Its nixbot
+   result reported `0 attributes built`, as did the older `main` commit that
+   had a healthy Kennel deployment, so the count alone does not prove a cause.
+   Another recent PR's `kennel/build` status said no services or static sites
+   were defined. Kennel's branch record subsequently confirmed the merged
+   commit was pending while the previous production deployment was healthy.
 1. **Versions and scope:** current Study's `devenv.lock` pins Kennel
    `577e99c9ffb8a739bdad9188abe6d10084a884e6`; #103's `flake.lock` pins
    `d413a91dface3615853bef82a3bf63a82afb3b77`. Those are historical snapshots,
@@ -70,16 +387,18 @@ As checked on December 21, 2026, remote `main` is `2eef5b0` and #103's head is
 
 ## Sequence and checkpoints
 
-1. Gather baseline CI and preview evidence, inspect the Kennel contract, and
-   record what has changed. These are research tasks and can begin now.
-1. Fix the existing project-owned CI in a focused branch when the failing
-   cause is established. Keep the lead informed if the fix needs a design choice.
-1. Prepare a separate Railway workflow cleanup after checking its remaining
-   consumers and branch-protection consequences.
-1. Present a minimal Kennel compatibility design and its trade-offs for the
-   lead's selection. Implement it on its own branch only after approval.
-1. Revisit package-build separation and any remaining modernization only when
-   platform evidence makes their need clear.
+1. **Completed:** repair project-owned CI in [PR #111](https://git.cmu.dev/ScottyLabs/study/pulls/111).
+   Forgejo passed both test jobs; the remaining verification limits are below.
+1. **Next:** investigate missing Kennel previews and whether merged commits
+   deploy, while triaging production dependency advisories. Compare the deployed
+   platform contract, current `main`, and #103; evaluate long-term candidates.
+1. Present the full-repository npm and pnpm results, Kennel options, and
+   security findings to the lead. After designs are chosen, implement and
+   verify them in focused branches or a reviewed stack.
+1. Afterwards, prepare a separate Railway workflow cleanup after checking its
+   remaining consumers and branch-protection consequences.
+1. Revisit package-build separation, authentication, and other modernization
+   only when platform evidence or a separate project need makes them relevant.
 
 Each branch starts from the then-current approved base, not #103. Recheck status
 and preserve existing work before switching branches; no branch, remote setting,
@@ -87,9 +406,11 @@ or deployment is changed by this plan.
 
 ## Workstream 1: diagnose and restore project-owned CI
 
-**Status:** implementation in progress on `ci-baseline-and-ownership`; the lead
-selected option B: retain the project-owned CI jobs and run the existing
-disposable PostgreSQL test runner directly without `devenv` or OpenBao.
+**Status:** implementation merged as PR #111 on December 21, 2026, at
+`a9c72c0`; Forgejo passed both test jobs. The lead selected option B: retain the
+project-owned CI jobs and run the existing disposable PostgreSQL test runner
+directly without `devenv` or OpenBao. The remaining verification limits are
+listed below rather than treated as completed.
 
 ### Findings from the initial diagnosis
 
@@ -110,15 +431,14 @@ disposable PostgreSQL test runner directly without `devenv` or OpenBao.
   not allocate shared memory inside the sandbox, so that suite ran outside it.
   These are local results, not a clean `npm ci`, a `devenv`-shell run, or proof
   that the NixOS runner has the needed PostgreSQL binaries.
-- The current integration entry point uses `DATABASE_URL_TEST` or starts its
-  own temporary PostgreSQL instance. The workflow sets the older
+- The integration entry point uses `DATABASE_URL_TEST` or starts its own
+  temporary PostgreSQL instance. Before PR #111, the workflow set the older
   `CALENDAR_TEST_DATABASE_URL`, but the discovered `test/integration/` tests
   use `DATABASE_URL_TEST`; the old variable also remains in legacy files under
   `test/` that the documented integration command does not discover.
 - CI integration tests use test defaults in `test/setup.ts` for auth and mock
-  external auth/directory boundaries. This suggests OpenBao and `devenv` may
-  not be needed for the current suite, but that must be verified in a clean
-  runner environment before removing either dependency.
+  external auth/directory boundaries. The Forgejo run passed without OpenBao
+  or `devenv` for the current suite.
 - The project job names are `Unit tests` and `Integration tests`. An anonymous
   branch-protection API request returned 401, so whether they are required is
   still unknown. Do not alter branch-protection settings without a separate
@@ -141,7 +461,7 @@ with isolated test state; remove the now-unneeded OpenBao and `devenv` steps.
 Keep the Kennel and application dependency locks unchanged. Check and resolve
 the fixed PostgreSQL port collision for concurrent jobs.
 
-**Implementation and verification sequence:**
+**Original implementation and verification sequence:**
 
 1. Create a focused branch from the current `main`, preserving both untracked
    planning documents. Inspect the pinned nixpkgs version and existing test
@@ -159,9 +479,9 @@ the fixed PostgreSQL port collision for concurrent jobs.
    suites, targeted concurrency/failure checks, and workflow validation. Record
    platform-specific or runner-only checks that cannot be performed locally.
 
-1. Verify both jobs on the final PR commit, including controlled failing unit
-   and integration checks on an appropriate disposable PR, before declaring the
-   workstream complete. Check required branch-protection statuses separately.
+1. Verify both jobs on the final PR commit. Controlled failing unit and
+   integration checks on an appropriate disposable PR and required
+   branch-protection status inspection remain follow-up checks.
 
 1. Inspect the job and step logs for #225 and at least one other recent failure.
    Compare the affected commits and identify whether failure occurs during
@@ -196,9 +516,10 @@ the fixed PostgreSQL port collision for concurrent jobs.
    its job. Remove the intentional failures before the final review. Confirm
    test counts and that CI does not silently skip either suite.
 
-**Acceptance:** relevant local suites pass; both CI jobs pass on the final PR
-commit; intentional failures are detected; job logs show both suites and their
-results. Record any infrastructure blocker rather than claiming full coverage.
+**Acceptance and limits:** relevant local suites and both CI jobs passed on the
+merged PR commit, and job logs show both suites and their results. Intentional
+failures were detected locally; Forgejo failure propagation and authenticated
+branch-protection settings have not yet been verified.
 
 ### Implementation progress and verification
 
@@ -222,45 +543,111 @@ results. Record any infrastructure blocker rather than claiming full coverage.
   environment values, `npm run lint` reported existing errors in profile and
   server files. Neither check is currently part of this workflow and neither
   failure is attributed to this CI change.
-- **Still pending:** a clean NixOS/Forgejo run with the actual Prisma engine
-  derivation; PR-level passing and intentional-failure checks, including job
-  dependency/skip behavior; and authenticated branch-protection inspection.
-  No remote branch or PR has yet been created. Local macOS results cannot prove
-  those runner-specific checks. A clean `npm ci` also reported 46 dependency
-  audit findings (22 moderate, 19 high, 5 critical); investigate separately.
+- [Forgejo run #228](https://git.cmu.dev/ScottyLabs/study/actions/runs/228)
+  passed on the PR commit: 22 unit files / 109 tests, then 5 integration files /
+  7 tests. The logs show PostgreSQL startup, all eight migrations, and the
+  socket-isolation test passing. Prisma emitted OpenSSL-detection warnings.
+- **Still pending:** intentional-failure checks on Forgejo, including job
+  dependency/skip behavior, and authenticated branch-protection inspection.
+  The Forgejo `npm ci` reported 47 dependency audit findings (22 moderate,
+  20 high, 5 critical); assess them separately rather than treating the counts
+  as a proven production impact.
 
-## Workstream 2: remove the obsolete Railway workflow
+## Workstream 2: find the Kennel compatibility change
 
-**Status:** Railway retirement confirmed by the lead; final consumer checks
-remain. Proposed separate branch: `remove-railway-workflow`.
+**Status:** research underway; the implementation design is pending the lead's
+choices below. The platform endpoint confirms that `main` has a pending deploy
+and production is still on the previous commit. The source and local evaluation
+point to a missing deployment manifest; the actual deployed platform revision
+and the full end-to-end fix remain to be confirmed.
 
-1. Recheck the full tracked `.github` inventory on the latest base and inspect
-   the historical Forgejo run and workflow triggers. Determine whether any
-   currently used branch still carries and runs this workflow.
-1. Check whether the original GitHub repository/mirror is still active and
-   whether its Actions, external integrations, or required status rules rely on
-   the file. Check Forgejo required status settings as well. If access is
-   unavailable, record exactly what remains unknown and ask the lead/owner.
-1. Once the consumer check is resolved, remove only
-   `.github/workflows/test-and-deploy.yml` and any now-empty tracked structure;
-   do not remove `.forgejo`. Update documentation only where it still instructs
-   use of Railway. Do not delete remote Railway resources or secrets as part of
-   this PR.
-1. Inspect the diff and confirm `.forgejo/workflows/test.yml` remains unchanged.
-   Verify its PR jobs appear and run on the cleanup PR. A passing preview is
-   useful evidence of the Kennel path, but may currently be blocked by the
-   separately investigated platform failure.
+### Research results: December 21, 2026
 
-**Acceptance:** consumer checks and any remaining limitations are documented;
-the obsolete file is gone; current PR tests still run; no deployment resources
-or unrelated configuration are removed. If a live consumer exists, stop and
-agree on its migration before deletion.
+| Question | Evidence and conclusion |
+| --- | --- |
+| Did PR #111 reach production? | Kennel's read-only [main branch record](https://kennel.scottylabs.org/projects/study/branches/main) reported request `a9c72c0d10d809214d08f97d8983ff69d34b7bb7` as `pending`, while the healthy `web` deployment was still commit `2eef5b0d8a771248240da9db5bbff3897d5399c3`. `/api/health` returned `{"status":"ok"}`. Health proves the existing service responds, not that the new commit is running. These are time-specific observations; recheck before rollout. |
+| Why no preview? | PR #111 had no `kennel/deploy` status or preview comment, and nixbot reported `0 attributes built`. Current Kennel source accepts a nixbot artifact named `checks.<architecture>-linux.kennel`; its flake module creates that manifest check. Study's current flake exports only `packages`, not `checks` or `services`. This is strong evidence of a contract mismatch, not a direct observation of the private server logs. An older main commit also reported `0 attributes built` but had a separate healthy Kennel deployment, so that count alone does not establish the cause. |
+| What changed in Kennel? | [Kennel commit `4b3fec8`](https://git.cmu.dev/ScottyLabs/kennel/commit/4b3fec8a98056787437f0f3fc9f29e0e5271a717) replaced the `devenvModules` interface and changed deployment to consume nixbot artifacts. Current source records deployment requests separately and waits for the manifest artifact before reconciliation. This explains how a healthy older production instance can coexist with a pending newer request. The actual revision deployed by DevOps has not been independently identified. |
+| Is #103 a proven end-to-end solution? | Its commit previously received a healthy `kennel/deploy` status and a preview comment, unlike #111. The PR discussion reports broken sign-in. A later Kennel query returned a historical deployed request with no current deployment entries, so it is not evidence of a currently usable preview. |
+| Are Deno or pnpm mandatory? | Not for the tested manifest evaluation. An isolated flake prototype using Kennel source revision `62d5035a803cb35aace9ee2f03d91d9b5dc6cd6e` set `services.web.package` to current Study's existing npm-built package. The service derivation path exactly matched the baseline `buildNpmPackage` derivation; the `checks.x86_64-linux.kennel` manifest derivation evaluated and its generated JSON derivation references that same package. A Linux build dry-run also evaluated. No application package or manifest was actually built or deployed in this experiment. This is feasibility evidence, not a finished implementation. |
+| What else did the prototype require? | Current Kennel's enforced conventions rejected the first prototype until it enabled Ricochet for OIDC, declared the current ScottyLabs cache and key, and included `.forgejo/workflows/ci.yml`. After those were supplied in the temporary prototype, manifest evaluation passed. The source convention checks that the CI file exists; the [Kennel CI guide](https://git.cmu.dev/ScottyLabs/kennel/src/branch/main/sites/docs/src/guides/ci.md) separately says governance requires the shared workflow's statuses. The prototype's temporary file was not executed, and existence alone does not prove compliance or passing checks. |
 
-## Workstream 3: find the Kennel compatibility change
+The prototype kept Study's existing nixpkgs pin for its package and used
+Kennel's nixpkgs for the module, producing two Nix input sets. The current
+Kennel module asserts that its own `nixpkgs` follows Kennel's input; using a
+separately pinned package was sufficient for evaluation. Whether to keep two
+pins or migrate the package to Kennel's nixpkgs is a design decision.
 
-**Status:** research can begin; the implementation design is pending evidence
-and lead approval. Preview breakage is a reported problem to reproduce and
-diagnose, not a reason to assume the flake module is the sole cause.
+For reference, the temporary fixture's essential declaration was:
+
+```nix
+scottylabs.project.name = "study";
+scottylabs.postgres.enable = true;
+scottylabs.ricochet = { enable = true; appUrl = "http://localhost:3000"; };
+services.web = {
+  package = inputs.study.packages.${system}.default;
+  customDomain = "cmustudy.com";
+};
+```
+
+Here `inputs.study` was the isolated, unchanged Study flake. This is an
+experiment, not a recommendation to make the repository depend on itself as an
+input; the integrated design still needs to be worked out.
+
+The prototype's module root was a small temporary fixture with the project
+secrets specification and a placeholder CI file; Study's actual source was a
+separate flake input. Therefore the conventions and hooks were **not** checked
+against the complete Study repository, and the placeholder was never run. The
+module exposed `devShell`, `hooks`, and `kennel` checks, and all three
+derivations evaluated, but none was built or run. Neither the fixture's shell
+nor its placeholder CI is a proposed replacement. A real single-repository
+implementation, complete convention and hook checks, Linux build, manifest
+contents, secrets/resource provisioning, database behavior, preview sign-in,
+and production rollout have not yet been verified.
+
+### Design choices for the lead
+
+These are proposals based on research, not approved implementation decisions.
+
+1. **Packaging and dependency pins:** (A) preserve the existing npm package,
+   Prisma engine, wrapper, and its nixpkgs pin alongside a separately pinned
+   Kennel module; (B) rebuild the npm package against Kennel's nixpkgs; or
+   (C) evaluate Kennel's Node/pnpm integration and helper for a coherent
+   platform-aligned setup. Options B and C need full package and engine
+   verification. The temporary prototype tested A only for evaluation; see the
+   long-term comparison above before choosing.
+1. **Local development:** (A) keep the current `devenv` workflow on its old
+   locked input while changing deployment outputs; (B) adopt Kennel's
+   `nix develop`/Pitchfork workflow; or (C) support both temporarily. Confirm
+   that the selected path works for the team's actual operating systems.
+1. **Shared network checks:** current Kennel convention requires a `ci.yml`
+   file and its documentation describes governance-required shared check
+   statuses. The lead chose to retain Study's own unit and integration jobs;
+   this need not be reversed. Should we (A) add the genuine Kennel shared
+   network checks *alongside* the existing tests, after reviewing and pinning
+   their implementation and verifying behavior; or (B) first ask DevOps
+   whether an alternative compatible with the project's CI policy is supported?
+   Do not satisfy the file-existence check with a dummy workflow or silently
+   replace the existing tests. Actual branch-protection enforcement is unknown.
+1. **Platforms:** the lead accepts Windows via WSL2 and wants the ScottyLabs
+   standard development path. Apple Silicon macOS and Linux remain required;
+   Intel Mac support needs further investigation if a contributor needs it.
+   Deployment architectures still need confirmation. The evaluation above
+   covered `x86_64-linux` derivations on a Mac, not actual Linux execution.
+1. **Rollout:** choose required preview acceptance and production rollback
+   criteria after reviewing database/resource and secret compatibility. A
+   preview deployment is required to verify auth and runtime behavior; a green
+   manifest evaluation is not sufficient.
+
+### Remaining investigation
+
+Confirm the deployed Kennel revision, manifest schema, required CI/status
+policy, and database continuity with the platform owners or deployment records.
+Evaluate and build a lead-approved candidate on Linux; inspect its manifest and
+exercise the unchanged app package, migrations, secrets, and health endpoint.
+Then test a real PR preview, including login and relevant Calendar flows, before
+considering production deployment. Do not merge #103's auth or database rewrite
+as part of this work.
 
 1. Pick a representative failing PR from the current codebase. Record its head
    SHA, timestamps, Kennel/nixbot statuses, preview URL, HTTP/health response,
@@ -276,14 +663,13 @@ diagnose, not a reason to assume the flake module is the sole cause.
    precisely which output names, resource declarations, service executable,
    database provisioning, secrets/environment, health endpoint, and preview
    routing the deployed platform expects.
-1. In an isolated local experiment, evaluate current `main` and a minimal
-   candidate configuration. Check whether `services.<system>.web.package` and
-   the deployment manifest are produced as required, whether the existing npm
-   `buildNpmPackage` can be used as the service package, and which Kennel
-   modules/conventions are mandatory versus optional. Do not deploy or update
-   project configuration as part of this experiment.
-1. Prepare an evidence table: observed failure; old and new contracts; smallest
-   candidate fix; behavior preserved; local/preview test; unresolved questions.
+1. In isolated local experiments, evaluate complete npm and pnpm candidate
+   configurations. Check whether `services.<system>.web.package` and the
+   deployment manifest are produced as required, how Prisma and Next packaging
+   behave, and which Kennel modules/conventions are mandatory versus optional.
+   Do not deploy or update project configuration as part of these experiments.
+1. Prepare an evidence table: observed failure; old and new contracts; viable
+   long-term candidates; behavior preserved; local/preview test; unresolved questions.
    Ask the platform owner for clarification if the deployed revision, deadline,
    migration path, or npm support cannot be determined from available evidence.
 1. Present the design choices below to the lead. After selection, turn the
@@ -309,7 +695,9 @@ states projects not yet migrated still use `devenv shell`.
 | B. Adopt Kennel's `nix develop`/Pitchfork environment. | Aligns with the current documented platform and may reduce project-owned infrastructure. | Changes onboarding, service lifecycle, secrets handling, shell hooks, and CI integration. Those need parity tests and team retraining. Deno is a separate choice. |
 | C. Keep both temporarily, then choose. | Allows side-by-side migration and contributor feedback. | More configuration and testing, with a risk the two environments drift. Define an owner and end date if selected. |
 
-**Lead choice:** pending. First establish which choices are technically supported.
+**Lead direction:** pursue option B with WSL2 for Windows, subject to validating
+Study's complete workflow. Investigate Intel Mac support separately if needed.
+This does not select Deno, pnpm, or any of #103's application changes.
 
 ### Supported operating systems
 
@@ -323,11 +711,59 @@ Supporting a system means maintaining the relevant shell, package/engine,
 dependency and tests for it; it is not just adding a platform string. Linux
 build targets and contributors' development machines are separate decisions.
 
-**Lead choices pending:** which deployment architectures actually run in Kennel,
-and which developer environments must work (Linux x86/ARM, Apple Silicon macOS,
-Intel macOS, or other)? Inventory the team and verify each selected environment
-on a real host or a documented equivalent; do not assume a cross-build proves
-an interactive shell works.
+**Lead decision, December 22:** pursue ScottyLabs' standard Nix-based workflow
+and support Windows development via WSL2 instead of requiring a separate native
+Windows workflow. Apple Silicon macOS and Linux remain required. The lead does
+not believe current team members have Intel Macs; verify the team inventory and
+investigate a supported path if needed rather than asserting Intel Mac support.
+Confirm minimum OS versions and Linux/Windows CPU architectures rather than
+implying every possible distribution or architecture is verified. Deployment
+architectures remain a separate open question.
+
+**PR #103 evidence:** its README documents only Lix, `nix develop`, Pitchfork,
+and shell-provided commands; its flake lists `x86_64-linux`, `aarch64-linux`,
+and `aarch64-darwin`, with no Intel Mac or Windows output. Its test tasks use
+Bash, and no native Windows setup is documented. Deno and Node can exist outside
+Nix, so this establishes the documented and configured workflow, not that
+independent non-Nix development is technically impossible.
+
+**ScottyLabs documentation:** Kennel's [deployment guide](https://docs.kennel.scottylabs.org/guides/deploying/)
+uses a Nix flake and shared module; its [local development guide](https://git.cmu.dev/ScottyLabs/kennel/src/commit/62d5035a803cb35aace9ee2f03d91d9b5dc6cd6e/sites/docs/src/guides/local-development.md)
+uses Lix, `nix develop`, OpenBao/secretspec and Pitchfork, and lists Linux on
+x86-64 and ARM and Apple Silicon macOS as cached shell platforms. It mentions
+`devenv shell` for projects that have not yet migrated. It does not establish an
+organization-wide ban on native Windows or document a native Windows shell.
+The [Nix installation guide](https://nix.dev/install-nix) uses WSL2 for Windows.
+One ScottyLabs project documents a [manual installation](https://docs.scottylabs.org/cmugpt-agent/)
+as an alternative when its Nix shell cannot be used, so do not characterize
+native/manual development as forbidden by a universal policy. The guide's
+cached platforms do not include Intel macOS; Intel compatibility needs its own
+platform-owner confirmation and practical test.
+
+The [Nix installation guide](https://nix.dev/install-nix) directs Windows users
+to WSL2 and notes that Intel Macs are not supported by Nix 2.36 and Nixpkgs
+26.11. Check the actual proposed versions and continued support rather than
+assuming the latest Kennel-pinned Nix environment supports every developer.
+Kennel can still use Nix for Linux deployments; local development need not use
+the same provisioning mechanism to deliver equivalent project functionality.
+
+**Research and acceptance plan; implementation choices pending:**
+
+1. Validate the standard Nix/Pitchfork path, including WSL2 on Windows. Assess
+   version pinning, process management, secrets, authentication, database setup,
+   and maintenance cost; present remaining design choices to the lead.
+1. Audit commands and scripts for POSIX assumptions. In particular,
+   `test/run-postgres-integration.sh` uses Bash, `/tmp`, Unix sockets and
+   PostgreSQL CLI tools; verify this runner in WSL2 and preserve the CI
+   guarantees of PR #111.
+1. Verify clean checkout, dependency installation and Prisma client generation,
+   environment setup, local server and login, database migrations, unit and
+   integration tests, and a production build on each supported environment.
+   Check native binaries, paths, shell quoting, line endings, ports and service
+   teardown. Define the same observable outcomes even if setup commands differ.
+1. Add an agreed automated cross-platform test matrix where practical and
+   document real-host/manual checks and ownership for gaps. Do not claim a
+   platform is verified based only on cross-compilation or documentation.
 
 ### Pinning platform dependencies
 
@@ -367,9 +803,9 @@ derivation, adds an Apple Silicon engine, changes the app build from
 actual resolved Prisma versions in `package-lock.json`, rather than relying on
 the semver range in `package.json`.
 
-## Workstream 4: Kennel implementation and verification
+## Workstream 3: Kennel implementation and verification
 
-**Status: waiting on workstream 3's evidence and the lead's choices.** There is
+**Status: waiting on workstream 2's evidence and the lead's choices.** There is
 not yet an approved file-by-file implementation plan. Proposed branch:
 `kennel-compatibility`; split package changes into a separate branch only if the
 approved sketch makes that useful and independently testable.
@@ -388,16 +824,45 @@ environment or routing. Record actual commands, results and any unavailable
 checks. The lead decides the final acceptance and rollback criteria once the
 failure and proposed fix are understood.
 
+## Workstream 4: remove the obsolete Railway workflow
+
+**Status:** deferred until after the higher-priority Kennel work. Railway
+retirement is confirmed by the lead; final consumer checks remain. Proposed
+separate branch: `remove-railway-workflow`.
+
+1. Recheck the full tracked `.github` inventory on the latest base and inspect
+   the historical Forgejo run and workflow triggers. Determine whether any
+   currently used branch still carries and runs this workflow.
+1. Check whether the original GitHub repository/mirror is still active and
+   whether its Actions, external integrations, or required status rules rely on
+   the file. Check Forgejo required status settings as well. If access is
+   unavailable, record exactly what remains unknown and ask the lead/owner.
+1. Once the consumer check is resolved, remove only
+   `.github/workflows/test-and-deploy.yml` and any now-empty tracked structure;
+   do not remove `.forgejo`. Update documentation only where it still instructs
+   use of Railway. Do not delete remote Railway resources or secrets as part of
+   this PR.
+1. Inspect the diff and confirm `.forgejo/workflows/test.yml` remains unchanged.
+   Verify its PR jobs appear and run on the cleanup PR, and perform an
+   appropriate preview check once the Kennel path is restored.
+
+**Acceptance:** consumer checks and any remaining limitations are documented;
+the obsolete file is gone; current PR tests still run; no deployment resources
+or unrelated configuration are removed. If a live consumer exists, stop and
+agree on its migration before deletion.
+
 ## Workstream 5: shared Kennel CI
 
-**Status: not required by the lead's current choice.** Keeping the project-owned
-Forgejo tests as the gate means there is no reason to replace them with the
-shared workflow now. Kennel/nixbot build and deployment statuses may still be
-reported independently; investigate their role in actual branch protection.
-Only revisit a shared workflow if a documented platform requirement or later
-team decision calls for it. No transition implementation plan is needed now.
+**Status: decision reopened by platform research.** The lead chose to keep the
+project-owned Forgejo tests; that remains the baseline. Current Kennel's
+manifest convention requires a `.forgejo/workflows/ci.yml` file, and its CI
+guide says governance requires the shared workflow's statuses. Whether that
+policy is enforced for this repository and whether another compliant workflow
+is supported are not yet confirmed. See the choices in workstream 2. Any
+shared checks should be considered in addition to the existing tests unless the
+lead separately decides otherwise; no transition implementation is approved.
 
-## Workstream 6: package manager and Deno
+## Workstream 6: package manager and runtime
 
 **Status: decision pending platform research; no migration implementation plan
 yet.** Deno is a JavaScript/TypeScript runtime with a built-in task runner,
@@ -411,41 +876,124 @@ helpers. Adopting it also changes lockfiles, installation, scripts, developer
 habits, and sometimes Node-package/native-addon compatibility. A mixed setup adds
 another runtime to learn and debug. Neither a flake module nor the word
 "Kennel" alone proves Deno is necessary: current Kennel documents both Deno and
-Node paths, but its provided Node path uses pnpm, and whether an existing npm
-derivation is accepted needs the experiment in workstream 3.
+Node paths, but its provided Node path uses pnpm. An existing npm derivation
+evaluated as a service package in the limited workstream 2 prototype; full
+repository conventions and a Linux build still need verification.
 
-**Lead choice after research:** (A) keep npm; (B) use Deno for a narrowly
-identified platform task while keeping npm for the app; or (C) migrate the
-application toolchain to Deno in a separately reviewed PR. Record a concrete
-benefit or platform requirement and full command/test parity for any change.
+**Lead choice after research:** (A) Node + npm; (B) Node + pnpm; or (C) Deno
+tooling with Node where required. See the long-term comparison above. Record a
+concrete benefit and full command/test parity for any change; retain Node for
+the app unless a separate runtime change is approved.
 
 ## Workstream 7: product and dependency modernization
 
-**Status: deferred until the rest of this work is complete.** No implementation
-plan yet. Record potential Next/React, Tailwind, Zod/other dependency, lint and
-formatting, UI/hook, and Calendar changes from #103 for later assessment. For
-each, first identify a real need and obtain human design input. If approved,
-create a focused PR with its own tests and review rather than importing the
-whole #103 diff.
+**Status: Next 16 implementation in progress; other modernization is deferred.**
+Assess the flagged production dependencies and deployed applicability promptly,
+including Next and Better Auth. Record potential Tailwind, Zod/other dependency, lint and
+formatting, UI/hook, and Calendar changes from #103 for separate assessment. For
+each, identify the need and obtain human design input. If approved, create a
+focused PR with its own tests and review rather than importing the whole #103
+diff.
 
 ## Workstream 8: authentication follow-up
 
-**Status: deferred until the platform work is complete.** Current Better Auth,
-Keycloak, session tables, and behavior remain in place. No replacement or
-database migration implementation plan exists. Afterwards, investigate whether
-any concrete auth issue warrants its own proposal; if so, involve the lead in
-the design, migration, rollout, and testing decisions.
+**Status: preserve the current architecture; triage security advisories now.**
+Better Auth, Keycloak, session tables, and behavior remain in place while the
+advisory applicability and remediation options are assessed. A library update
+requires a lead-approved plan and tests. No replacement or database migration
+implementation plan exists; consider one separately only if a concrete need
+warrants it.
 
 ## Decision and evidence log
 
 | Topic | Status | Next input |
 | --- | --- | --- |
-| CI authority | Selected: retain project-owned Forgejo tests. | Diagnose failing integration and verify required statuses. |
-| Railway workflow | Railway retired; consumer verification pending. | Check GitHub/mirror and branch settings, then cleanup PR. |
-| Kennel compatibility | Reported broken previews; exact contract failure unconfirmed. | Reproduce, inspect platform version and compare minimal candidate. |
+| CI authority | Project-owned Forgejo tests retained; PR #111 merged and both jobs passed. | Verify failure propagation on Forgejo and required statuses separately. |
+| Kennel compatibility | Production is healthy at the old commit; `a9c72c0` is pending. Missing manifest is a strong source-supported explanation. | Confirm deployed platform revision and choose a minimal implementation and rollout. |
+| Railway workflow | Railway retired; cleanup deferred until after Kennel. | Check GitHub/mirror and branch settings, then cleanup PR. |
 | Development environment and systems | Pending. | Lead chooses after supported options and team needs are established. |
-| Platform pin and Prisma/package approach | Pending. | Present evidence and alternatives to lead. |
-| Shared Kennel CI | Not currently needed. | Reopen only for a specific requirement or team decision. |
-| npm versus Deno | Pending. | Verify platform compatibility; lead chooses. |
-| Auth | Preserve now; investigate later. | Revisit after platform work. |
-| Other modernization | Deferred. | Assess separately after this work. |
+| Platform pin and Prisma/package approach | Pending; an existing npm package evaluated successfully in a prototype manifest. | Lead chooses pin strategy; build and test on Linux. |
+| Shared Kennel CI | Reopened: current conventions require a workflow file and documentation describes governance-required statuses. | Confirm policy and choose an approach that preserves project-owned tests. |
+| Package manager/runtime | Pending; compare Node + pnpm, Node + npm, and Deno tooling against the full project. | Lead chooses after prototypes and trade-off review. |
+| Auth | Preserve architecture; triage flagged advisories now. | Assess applicability and present any remediation to lead. |
+| Other modernization | Next 16 in progress; unrelated changes deferred. | Prioritize findings and assess other changes separately. |
+
+## Final workstream: lint and formatting cleanup
+
+**Lead decision, December 23:** keep the Next 16 ESLint migration and defer all
+current lint findings to one focused cleanup PR after Kennel migration and the
+other PR #103 work has been implemented or ruled out. The classification below
+records known caveats; do not silently disable rules or change application
+behavior merely to get a green lint run. Any newly observed actual regression
+is separate from deferring the current diagnostics.
+
+**Important qualification:** the current lint results are not all formatting
+recommendations. On December 22 the new configuration reported 22 errors and
+10 warnings. React hook/ref diagnostics flag possible rendering correctness or
+performance concerns; unbound-method and unsafe-assignment rules flag possible
+correctness/type-safety risks; and replacing `||` with `??` can change behavior.
+Some findings are stylistic or affect tests only. A lint warning is evidence
+to investigate, not proof that a bug exists. Before deferring a particular
+finding, inspect its actual code and usage, distinguish new migration-caused
+regressions from pre-existing issues, and discuss any material correctness or
+security risk with the lead. Migration-related defects should be fixed in the
+Next PR rather than deferred just because a linter reported them.
+
+**December 22 classification:** `npm run lint -- --no-cache` reports 22
+errors and 10 warnings. The recorded pre-upgrade run had 6 errors and 3
+warnings; the current config and plugin versions differ, so this is a
+comparison of diagnostics, not an apples-to-apples proof of new defects.
+The 6 previous errors are still reported. The 16 additional error reports are:
+
+- Two React ref diagnostics and one nullish-coalescing diagnostic on
+  `StoreProvider`. The PR changed the initial ref value from `undefined` to
+  `null` to satisfy React 19 types; both are falsy and the existing lazy
+  initialization creates the same store. Reading the ref during render remains
+  a React rule concern, but this is not evidence of a demonstrated regression.
+- Eight `react-hooks/set-state-in-effect` diagnostics on unchanged code:
+  landing-page redirect state, edit modal initialization, group sharing,
+  shared-group loading, live group details, block-list loading, profile summary,
+  and theme initialization. They can involve extra rendering or transient UI
+  states; one asynchronous block-list call may be conservatively flagged. They
+  do not establish that the upgrade broke these flows. The share-action tests
+  pass, but the upgraded React timing exposed a test that needed to wait for
+  mobile detection; verify actual mobile behavior, including the initial state.
+- One unbound-method diagnostic in an unchanged shared-group **test** assertion,
+  one `prefer-find` diagnostic in unchanged auth-client code, and three
+  optional-chain recommendations in unchanged Calendar code. Review the latter
+  carefully against existing security and authorization behavior; a style rule
+  alone does not justify changing it. The remaining previous unbound-method and
+  unsafe-assignment diagnostics are in tests, while nullish/dot-notation
+  diagnostics include application code and must not be auto-fixed blindly.
+
+The current 10 warnings concern type-only imports or unused declarations; none
+is a demonstrated runtime regression. The profile-summary hook also has an
+independent potential stale asynchronous response when its user or enabled
+state changes; that pattern predates the migration and is not proved by the
+lint diagnostic. Review and test it separately rather than assuming the new
+rule created it. A targeted run covering sharing, shared groups, group creation,
+and theme hydration passed 23 tests; it does not establish all browser timing,
+authenticated flows, or absence of regressions.
+
+On December 23 the lead confirmed that all of these existing lint findings
+should wait for the later cleanup PR. The lint command remains failing and is
+not an existing project-owned Forgejo test gate; do not describe it as passing.
+
+The existing documented `devenv shell` successfully started on December 22
+with an audit reason and reported Node `v22.23.3`. It automatically installed
+git hooks and ran the environment's formatter. This verifies shell entry only,
+not `devenv up`, the local database, real sign-in or Calendar. The Next branch
+is suitable for the lead to start local validation and for a PR to exercise
+Forgejo CI, but is not verified merge-ready until those checks are complete and
+behavior-relevant lint findings have been assessed. Preview and production
+remain blocked by the separate Kennel migration.
+
+1. Preserve the lint command and track the current results; do not make lint a
+   required CI gate until the lead chooses the timing and the baseline is clean.
+1. After the other workstreams, record a fresh lint and formatting baseline,
+   group findings by rule and risk, and decide the scope with the lead. Examine
+   behavior-sensitive changes individually and add tests where warranted.
+1. Implement and review the agreed changes as a focused PR, run the full test
+   suites and relevant app flows, and verify `npm run lint` succeeds. Separately
+   decide whether to make lint a required local/CI check and revisit ESLint 10
+   once compatible with the Next dependency graph.

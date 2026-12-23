@@ -5,6 +5,9 @@
 
   packages = [ pkgs.git ];
 
+  # Next.js owns this generated file and rewrites it when the dev server starts.
+  git-hooks.hooks.block-ai-slop.excludes = [ "^AGENTS\\.md$" ];
+
   # semgrep 1.172.0 pins pyjwt~=2.13 but nixpkgs ships 2.14
   overlays = [
     (_final: prev: {
