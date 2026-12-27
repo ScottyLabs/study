@@ -8,6 +8,23 @@ including the developer's answers there. Update it as evidence and decisions
 arrive; the sequence and implementation may change. The CI branch was merged
 as PR #111; future branch names remain proposals.
 
+**Current branch and verification constraints, December 23:** Kennel research
+is on `research-kennel-migration`, stacked on `upgrade-zod-4` (`9f381f3`),
+which is stacked on `upgrade-next-16` (`519b8ce`). ScottyLabs sign-in is down:
+the lead cannot currently push, open or merge Forgejo PRs, or verify a real
+local sign-in. The app's homepage can be checked locally. Continue independent
+research and local verification now; once sign-in is restored, push, fully
+verify and merge each branch in its original order. Revalidate descendants if
+an earlier branch changes. Do not interpret local checks as Forgejo CI,
+authenticated application verification, or a deployed preview.
+
+**December 27 access update:** the lead reports ScottyLabs login is available
+again. Resume real local sign-in and Calendar checks, push and review the Next
+and Zod branches in order, and observe their actual Forgejo checks. The Kennel
+branch is still an unfinished checkpoint: finish the cache, development setup,
+and verification before treating its PR as ready. Confirm preview behavior and
+production data safeguards before merging the Kennel migration.
+
 ## Goals and decisions already made
 
 - December 22: make Next.js 16 the first focused PR, before Kennel migration.
@@ -35,6 +52,13 @@ as PR #111; future branch names remain proposals.
 - Retain the Better Auth and Keycloak architecture during platform work.
   Triage applicable advisories promptly; any library update or architecture
   replacement requires its own lead-reviewed decision.
+- December 24: keep Prisma as Study's database toolkit. Preserve its existing
+  schema, data access and migration behavior through the Kennel/pnpm work;
+  evaluate a Prisma version update during the later package audit rather than
+  silently changing versions as part of the platform migration.
+- December 24: preserve Study's current public configuration in the combined
+  Kennel/pnpm PR, then prepare a separate PR immediately afterward to adopt
+  Kennel's public configuration where appropriate; see workstream 3A.
 - Record #103's other modernization and refactoring changes for later review;
   if needed, each receives its own human-guided PR.
 - Obtain the project lead's decisions on design alternatives before implementing
@@ -61,10 +85,12 @@ the lead's approval.
 | Deployment and data | Declare the service and PostgreSQL resource through the supported manifest; preserve Better Auth, Ricochet, Calendar and existing data during the migration. | The deployment must be reproducible and observable by commit, with a tested preview, database continuity and rollback. Auth library maintenance is separate from replacing the auth architecture. |
 | Maintenance | Establish tested updates for Nix inputs, Node, packages, security advisories, documentation, and supported developer systems. | The team needs a repeatable way to keep this working during the semester, not just a one-time migration. |
 
-Except for the chosen Next 16 upgrade and Nix/WSL direction, these are
-recommendations, not approvals. Do not remove `devenv`, switch package managers,
-change required checks, upgrade Better Auth independently, or alter deployment
-resources until the lead chooses the relevant design.
+Except for the chosen Next 16 upgrade and Nix/WSL and combined pnpm/Kennel
+direction, these are
+recommendations, not approvals. The lead has approved the combined pnpm/Kennel
+direction; do not remove `devenv`, change required checks, upgrade Better Auth
+independently, or alter deployment resources until the lead chooses the
+relevant remaining design in workstream 3.
 
 ### Package manager and runtime comparison
 
@@ -439,11 +465,11 @@ of the stricter UUID behavior against existing data remain outstanding.
 
 ### Evaluation and rollout sequence
 
-1. Complete the focused Next 16 PR first as specified above. Continue only
-   independently accessible security and platform research; platform-owner
-   coordination is unavailable for the next two weeks.
-1. Complete the focused Zod PR, stacked on the Next branch and subject to its
-   merge and CI results; verify both branches before choosing merge order.
+1. The Next 16 and Zod changes are committed on stacked local branches. Continue
+   Kennel research on their descendant while ScottyLabs sign-in is unavailable.
+   After service returns, push, review, verify and merge Next first and Zod
+   second, including Forgejo CI and real local authentication and relevant
+   flows. Platform-owner coordination remains unavailable for two weeks.
 1. Produce comparable full-repository npm and pnpm prototypes on isolated
    throwaway branches or copies, with no real deployment and no lock updates
    that mix unrelated framework upgrades. Evaluate setup, exact package graph,
@@ -463,7 +489,8 @@ of the stricter UUID behavior against existing data remain outstanding.
 1. Confirm safe production rollout, database backup/restore ownership,
    migrations and rollback with the lead and platform owner. Record the running
    commit before and after release. Merge/deploy only under the agreed gates.
-1. Finish Railway cleanup and other justified upgrades as independent work;
+1. Follow the Kennel PR with the separate public-configuration PR in workstream
+   3A. Then finish Railway cleanup and other justified upgrades independently;
    record ownership and a review cadence for dependencies and platform pins.
 
 **Lead input needed:** preferred npm-versus-pnpm approach after evaluation,
@@ -692,11 +719,160 @@ branch-protection settings have not yet been verified.
 
 ## Workstream 2: find the Kennel compatibility change
 
-**Status:** research underway; the implementation design is pending the lead's
+**Status:** research underway on `research-kennel-migration`, based on the
+committed Zod and Next branches; the implementation design is pending the lead's
 choices below. The platform endpoint confirms that `main` has a pending deploy
 and production is still on the previous commit. The source and local evaluation
 point to a missing deployment manifest; the actual deployed platform revision
 and the full end-to-end fix remain to be confirmed.
+
+### Current research: December 23, 2026
+
+Reexamined the complete Study branch and the public Kennel source, whose `main`
+was `8c3061250bbb0cd144b1134a2ee03cbdd3bbdefa` when cloned. This is a
+research snapshot, not a proposed pin or evidence of the version deployed on
+the server. Six commits follow the previously inspected `62d5035`; notably,
+[`412042b`](https://git.cmu.dev/ScottyLabs/kennel/commit/412042b2b0d4db66503897ca8329b0d080272f78)
+fixes a path passed to the Node hooks dependency builder. Reevaluate candidates
+against an explicitly reviewed revision; the earlier prototype predates that
+fix.
+
+| Area | Findings and investigation still required |
+| --- | --- |
+| Package and Node | Kennel's [Node module](https://git.cmu.dev/ScottyLabs/kennel/src/commit/8c3061250bbb0cd144b1134a2ee03cbdd3bbdefa/nix/flake-module/per-system/node/default.nix) installs with Node 24 and pnpm 12, and its conventions prohibit npm's lock when that module is enabled. The [shared pnpm build helper](https://git.cmu.dev/ScottyLabs/kennel/src/commit/8c3061250bbb0cd144b1134a2ee03cbdd3bbdefa/nix/lib/build-pnpm-package/default.nix) copies one build output directory; it does not itself reproduce Study's standalone server, static/public files, Prisma migration closure and startup wrapper. Determine whether a maintainable extension or another packaging approach provides those pieces. The hooks dependency builder filters its source to package and lock configuration files; investigate whether hooks need a generated Prisma client. |
+| pnpm prototype | In a throwaway archive of `9f381f3`, `pnpm import` succeeded using Kennel's Node 24 and pnpm 12.9.0. The direct dependency versions listed by pnpm match the npm lock; transitive graph parity is unverified. A frozen install generated Prisma Client but exited `ERR_PNPM_IGNORED_BUILDS`, listing `@prisma/client`, `@prisma/engines`, `prisma`, `core-js`, `protobufjs`, and `unrs-resolver`. In that same installation, temporarily disabling strict build-script enforcement without approving those scripts allowed the command to complete, and the existing unit suite passed (141 tests, 27 files). This is diagnostic only, not a clean install or an approved build-script policy. Review each script and test a clean installation with explicit allow/deny choices; do not blindly approve all scripts. This was macOS ARM and did not establish integration-test parity, a Linux build, or a deployment. The prototype does not change the project lock. |
+| Database continuity | Kennel's [PostgreSQL provider](https://git.cmu.dev/ScottyLabs/kennel/src/commit/8c3061250bbb0cd144b1134a2ee03cbdd3bbdefa/crates/kennel-provision/src/postgres.rs) derives `kennel_<project>_<branch>` database names, reuses an existing matching database, and provides a socket URL and `PGUSER`. This does **not** establish that the currently running deployment uses the same database, permissions, cluster or server revision. Study's startup wrapper applies Prisma migrations before serving, and rewrites socket URLs to include a user. Verify data identity, permissions, backup/restore and migrations before any production rollout; do not assume redeploying an old package reverses schema changes. The provider can drop databases on teardown or reconciliation; [preview documentation](https://git.cmu.dev/ScottyLabs/kennel/src/commit/8c3061250bbb0cd144b1134a2ee03cbdd3bbdefa/sites/docs/src/guides/previews.md) explicitly says PR resources are removed when closed and eventually after inactivity. Never use a preview database for irreplaceable data. |
+| Local services | The inspected module uses PostgreSQL 19 and a version-specific local state directory, and Ricochet listens on `127.0.0.1:8090`; `nix develop` and Pitchfork replace the old developer workflow. Test migration or deliberate recreation of existing local data, socket URL handling, Prisma generation/migrations, secrets resolution, processes and developer onboarding. A fresh local cluster does not prove existing data moved. |
+| Public and secret configuration | `src/env.js` derives service URLs from `APP_URL`, reads Keycloak and relay values from secrets, and has Calendar credential dependencies. The Next build also inlines `NEXT_PUBLIC_*` values; the current Nix build provides fixed public PostHog and Calendar values. [Kennel's guide](https://docs.kennel.scottylabs.org/guides/deploying/) describes a separate runtime public configuration mechanism, but switching to it would change application behavior and needs a lead decision. First document which current values must vary by environment and test actual preview authentication and Calendar routing; do not put secrets in Nix inputs or public configuration. |
+| Checks and previews | The [shared CI guide](https://git.cmu.dev/ScottyLabs/kennel/src/commit/8c3061250bbb0cd144b1134a2ee03cbdd3bbdefa/sites/docs/src/guides/ci.md) describes nixbot sandboxed hooks and a separate network workflow. The Node module enables additional typecheck, lint/format and Vitest hooks, so evaluate their real results and overlap with the lead's deferred lint cleanup and existing CI. The preview guide says sticky comments require an operator-configured Forgejo token; a missing comment alone does not prove no deployment. Confirm actual status and URL when sign-in returns. |
+
+**Next research steps:** (1) build isolated npm and pnpm candidates against a
+reviewed Kennel revision using tracked files only and dummy build values;
+(2) compare locked package versions, reviewed lifecycle scripts, shell/hooks,
+Node compatibility, complete local tests, and the built standalone package and
+migration wrapper; (3) run actual Linux builds and isolated PostgreSQL startup
+and migrations where a Linux builder is available; (4) inspect the generated
+manifest and tests for service name, domain, secrets, database and readiness;
+(5) present the package, pin, hooks/CI and rollout trade-offs to the lead before
+implementation. Record unavailable systems and any untested assumptions. A real
+Forgejo preview, production identity inspection, and authenticated Keycloak and
+Calendar flows remain blocked until access returns; platform-team-only facts
+remain unavailable during the current window.
+
+**Prototype research in progress:** use separate tracked-file-only temporary
+copies, with no real secrets, using Kennel snapshot `8c30612` as a comparison
+baseline rather than an approved pin. Inspect pnpm lifecycle scripts and test
+its hook/dependency builder; compare an npm service declaration using the
+existing package. Record real build, test and platform limitations separately
+from evaluation, and do not adopt either approach without the lead's choice.
+
+**Lead direction:** pnpm appears preferable for long-term consistency with
+ScottyLabs, unless current platform documentation explicitly supports npm.
+The lead subsequently approved a combined pnpm/Kennel PR; complete the
+remaining technical investigation and decisions described in workstream 3.
+
+### Prototype comparison: December 23 continuation
+
+The experiments below used separate temporary tracked-file archives of Zod
+commit `9f381f3` on Apple Silicon macOS. Both used Node 24 and PostgreSQL 19
+for local application tests; the Linux service package still selects Node 22.
+The added Kennel flake was a research configuration pinned to `8c30612`, not
+the implementation or a tested deployment. Its Darwin service was a dummy
+package, since the existing deployment package supports Linux only.
+
+| Question | npm candidate | pnpm candidate |
+| --- | --- | --- |
+| Installation and tests | `npm ci --strict-peer-deps` succeeded, and `npm run test:all` passed 141 unit and seven integration tests against a disposable PostgreSQL 19 database. The tests used a separately invoked Nix shell, not `nix develop`. Node 24's npm reported dependency lifecycle-script warnings. | A fresh frozen offline install succeeded with an **experimental temporary deny policy** for the six scripts listed above; the project's own `prisma generate` postinstall still ran. After temporary test-runner changes, `pnpm run test:all` passed the same 141 unit and seven integration tests. This does not approve that policy or prove all features and platforms work without those dependency scripts. |
+| Dependency graph | Original npm lock retained. | All direct versions match. Comparing distinct name/version pairs in the original npm lock with the imported pnpm project's lock found three npm-only dev dependency versions: `brace-expansion@1.1.12`, `minimatch@3.1.2`, and `semver@6.3.1`. Newer versions of those packages already appear elsewhere in the npm lock and are in the pnpm lock; pnpm's import did not preserve every old transitive version. Pair comparisons do not prove dependency-edge or peer-resolution equivalence. |
+| Test infrastructure | Existing commands and Prisma lockfile guard ran unchanged. | Removing `package-lock.json` made the integration runner fail immediately because it reads the locked Prisma engine version from that file. A temporary adaptation used the installed Prisma CLI's `@prisma/engines-version` and pnpm commands; tests passed and an intentionally wrong engine commit was rejected before database startup. A production solution still needs review of package-manager commands, guard semantics and CI. |
+| Deployment and startup | The integrated x86-64 Linux manifest **evaluated** using Kennel's nixpkgs and the existing npm package. The generated JSON derivation specifies `web`, `cmustudy.com`, PostgreSQL, `pg_uuidv7`, enabled previews and the `study` executable. Its service and manifest were not built. The Linux build dry-run planned nine derivations, but this Mac has no configured Linux builder and Docker's daemon was unavailable. The Darwin dev-shell derivation evaluated; no shell-entry, hooks or local-services parity is established. | A local Next production build succeeded with dummy environment values. Copying its standalone server, static files and public directory to a separate temporary directory produced HTTP 200 for health and homepage. This did not test authentication, Calendar, migrations or Nix/Linux. The existing migration packaging command copies `node_modules/prisma` and `node_modules/@prisma`; in the pnpm installation these are symlinks into `.pnpm`, and copying just those paths left the CLI target missing. A pnpm Nix package needs a tested, complete migration closure and native binaries, not that unchanged copy command. |
+| Kennel hooks | `scottylabs.node` remained disabled because it requires pnpm. An actual npm-based shell and its lint, formatting, typecheck and test integration still need design and verification. | The Linux `hooks` derivation evaluated. To exercise the same Node dependency-builder helper locally, an Apple Silicon derivation was built, but it failed before installation completed: its local registry proxy produced a TLS `UnknownIssuer`/connection failure. This is an observed local build problem, not proof that Linux nixbot has the same failure. **Correction:** the previous filtered-file test failed on the missing schema because it ran lifecycle scripts, but Kennel's `iplConfigHook` actually passes `--ignore-scripts`. That test did not reproduce the hook and does not establish a hook failure. Verify instead whether hooks need Prisma client generation after copying dependencies. No complete hook check was run. |
+
+The script-deny experiment is intentionally conservative and temporary. The
+installed package metadata identifies Prisma client and engine postinstalls,
+Prisma's preinstall, a core-js message, a protobufjs compatibility warning and
+an unrs-resolver native-binding check. Their full operational necessity,
+especially for Linux and clean-room builds, is not established. Evaluate a
+scoped, explicit policy rather than adopting the experiment as a project rule.
+
+**Remaining comparison work:** resolve the pnpm helper's local proxy trust
+failure without weakening verification; test a reviewed hook setup that has
+access to the schema and a generated client; build and run the full npm and
+pnpm Linux service closures and migrations on a Linux builder; test `nix develop`, Pitchfork and hooks on supported systems; compare the actual CI
+checks, lock graphs and failure policies. The two approaches are not yet
+equally complete, and neither is ready for a final recommendation based solely
+on these prototypes.
+
+### pnpm platform research: December 24
+
+**Documentation:** A search of Kennel's deployment, local development and build
+helper documentation and the corresponding platform source found a documented
+Node/pnpm module and `buildPnpmPackage`; it did not find a current documented
+first-class npm module or npm build helper. References to npm in the guide
+describe npm packages used by Deno, not an npm CLI integration. The existing
+Study and Cal project READMEs mention npm with older `devenv` configurations;
+they are project instructions, not proof of support in the current Kennel Node
+module. The manifest can still point at another Nix package, so absence of a
+documented npm module does not prove npm deployments are forbidden. See
+[Kennel's deployment guide](https://docs.kennel.scottylabs.org/guides/deploying/)
+and [Node module source](https://git.cmu.dev/ScottyLabs/kennel/src/commit/8c3061250bbb0cd144b1134a2ee03cbdd3bbdefa/nix/flake-module/per-system/node/default.nix).
+
+**Hook reproduction:** The exact upstream `iplConfigHook` runs `pnpm install --ignore-scripts --frozen-lockfile`; a filtered package/lock-only local install
+using that flag succeeded, correcting the earlier missing-schema finding. In a
+tracked-source copy with those dependencies and without a generated client,
+the Node module's `vitest run --passWithNoTests` command failed to import
+`.prisma/client/default`. After running Prisma generation against the full
+source, the same broad command still failed one legacy
+`test/profile-header.test.mjs` test, and reported seven integration tests
+skipped because `DATABASE_URL_TEST` was absent. That run passed 144 tests and
+had one failed test across 38 files. This is a macOS local emulation, not the
+actual Nix `hooks` check or a Linux CI run. The platform hook should not be
+treated as equivalent to Study's explicit unit and disposable-database CI.
+
+**Potential adaptations for the lead to review:**
+
+1. Arrange Prisma generation after the filtered dependencies are copied into
+   the full source tree, using matching offline-provided engines on Linux; also
+   ensure generation occurs for the deploy build, because the helper's install
+   phase skips scripts. Investigate the module's supported extension points and
+   build the actual check before choosing an implementation.
+1. Keep Study's separate unit and integration jobs. Decide whether to configure
+   the shared Vitest hook to run the existing unit suite, or instead bring the
+   legacy tests and integration setup into a genuinely equivalent shared check.
+   Do not silently skip required tests, mask failures, or replace the CI jobs.
+1. Review the automatically enabled oxlint, oxfmt and typechecking hooks against
+   the decision to defer lint cleanup. Determine which checks are mandatory,
+   their current findings, and an approved transition if they would block the
+   Kennel PR. No exemptions or changes to required checks have been chosen.
+1. Test a complete pnpm-based standalone service, Prisma migration closure,
+   and cross-platform/native engine behavior with the platform's nixpkgs. The
+   temporary flattened Prisma closure created for research has **not** been
+   executed or verified; a previous attempt to test it did not run because the
+   automatic approval review hit the workspace spend cap. A Linux builder is
+   still needed to validate the deploy artifact.
+
+**Assessment:** pnpm is a reasonable *leading* choice for this project's stated
+goal of following the maintained ScottyLabs Node integration, and no current
+first-class npm integration was found. The migration remains conditional on
+working through the above findings and proving the build and checks; the
+available evidence does not yet show pnpm is the best end-to-end solution or
+that it can be deployed safely. Package-manager implementation, hook behavior,
+and rollout choices remain with the lead.
+
+**Lead decision, December 24:** combine the Kennel and pnpm
+changes in one focused platform PR, with small, reviewable commits for lock and
+command conversion, Prisma packaging, and Kennel configuration/checks. Study's
+current deployment derivation consumes `package-lock.json`, while Kennel's
+Node module requires pnpm and prohibits that lock; its existing CI and
+integration guard also reference npm. A standalone pnpm PR would therefore
+need an independently tested intermediate build/lock strategy to keep CI and
+packaging coherent. This approves the combined PR direction; remaining hook,
+CI, lifecycle-script, database and rollout decisions are in workstream 3.
+
+The file-by-file design, remaining choices and verification gates for the
+combined candidate are in workstream 3. Preserve the Next -> Zod -> platform
+branch and merge order, and separately verify production database identity and
+rollback before deploying.
 
 ### Research results: December 21, 2026
 
@@ -742,9 +918,11 @@ implementation, complete convention and hook checks, Linux build, manifest
 contents, secrets/resource provisioning, database behavior, preview sign-in,
 and production rollout have not yet been verified.
 
-### Design choices for the lead
+### Earlier design choices and investigation
 
-These are proposals based on research, not approved implementation decisions.
+These historical alternatives explain the research. The lead has since chosen
+the combined pnpm/Kennel direction and the Nix/Pitchfork workflow; current
+implementation decisions and questions are collected in workstream 3.
 
 1. **Packaging and dependency pins:** (A) preserve the existing npm package,
    Prisma engine, wrapper, and its nixpkgs pin alongside a separately pinned
@@ -807,8 +985,9 @@ as part of this work.
    Do not deploy or update project configuration as part of these experiments.
 1. Prepare an evidence table: observed failure; old and new contracts; viable
    long-term candidates; behavior preserved; local/preview test; unresolved questions.
-   Ask the platform owner for clarification if the deployed revision, deadline,
-   migration path, or npm support cannot be determined from available evidence.
+   Record unresolved questions about the deployed revision, deadline, migration
+   path or support; request platform-owner clarification after the lead's
+   two-week no-contact window if it is still needed.
 1. Present the design choices below to the lead. After selection, turn the
    chosen alternative into file-by-file changes and a focused PR plan. Decide
    whether packaging must be a separate PR only after this sketch exists.
@@ -936,30 +1115,651 @@ derivation, adds an Apple Silicon engine, changes the app build from
 | A. Preserve the existing engine package and npm build initially. | Smaller migration; retains the known client/engine match and startup contract. | Continued maintenance of hashes and engine version; verify it works with the chosen Kennel/nixpkgs revision. |
 | B. Replace the engine/package approach only after a separate compatibility investigation. | May reduce maintenance if a supported matching engine is available. | Requires verifying all target platforms, client generation, migrations, and runtime; may need a Prisma upgrade and its own PR. |
 
-**Lead choice:** pending after the compatibility investigation. Check the
-actual resolved Prisma versions in `package-lock.json`, rather than relying on
-the semver range in `package.json`.
+**Historical choices:** the lead has chosen pnpm and to keep Prisma; workstream
+3 D3 covers the remaining engine and packaging choice. Check the actual resolved
+Prisma versions rather than relying on the semver range in `package.json`.
 
 ## Workstream 3: Kennel implementation and verification
 
-**Status: waiting on workstream 2's evidence and the lead's choices.** There is
-not yet an approved file-by-file implementation plan. Proposed branch:
-`kennel-compatibility`; split package changes into a separate branch only if the
-approved sketch makes that useful and independently testable.
+**Status: implementation started for the lead-approved combined Kennel/pnpm
+PR.** Research and
+plan changes are on `research-kennel-migration`, stacked on `upgrade-zod-4`
+(`9f381f3`), which is stacked on `upgrade-next-16` (`519b8ce`). Use this branch
+for the combined work unless the lead chooses otherwise. The PR boundary,
+pnpm direction, keeping Prisma, existing project CI, and Nix/Pitchfork with
+WSL2 for Windows are approved. The recorded decisions below guide implementation;
+unresolved package-level script approvals, packaging details, cache behavior and
+hook exceptions remain with the lead.
+Recommendations are not selections; fill in each `Lead choice` or answer in
+chat. Investigate questions without choosing a design on the lead's behalf.
 
-The future plan must specify the input revision; exact flake/service outputs;
-local service and secrets configuration; npm/build and Prisma handling; files to
-change; migration ordering; and how CI keeps working. It must preserve current
-auth and Calendar contracts. It must also define a rollback to a previously
-working deployment/configuration, accounting for database migration behavior.
+### Platform guidance and constraints
 
-Before review, run the agreed clean build and platform checks, full unit and
-disposable-database integration suites, typecheck and lint; then exercise a PR
-preview for health, app load, login and authenticated access. Confirm a Calendar
-connection and representative group action if the change could affect their
-environment or routing. Record actual commands, results and any unavailable
-checks. The lead decides the final acceptance and rollback criteria once the
-failure and proposed fix are understood.
+- [Deploying a Project](https://docs.kennel.scottylabs.org/guides/deploying/):
+  import Kennel's flake-parts module; follow its nixpkgs and flake-parts inputs;
+  configure the ScottyLabs cache; declare a service and use the shared Node
+  module and pnpm helper where applicable. Kennel injects `PORT`, `APP_URL`,
+  secrets, and database variables; the service must answer `/api/health`.
+- [Local Development](https://git.cmu.dev/ScottyLabs/kennel/src/commit/8c3061250bbb0cd144b1134a2ee03cbdd3bbdefa/sites/docs/src/guides/local-development.md):
+  use `nix develop`, `pitchfork start --local`, PostgreSQL and Ricochet; define
+  project-specific commands under `scottylabs.shell.scripts`. Shell entry
+  attempts to resolve the dev secrets and installs hooks.
+- [CI](https://git.cmu.dev/ScottyLabs/kennel/src/commit/8c3061250bbb0cd144b1134a2ee03cbdd3bbdefa/sites/docs/src/guides/ci.md):
+  nixbot builds flake checks; the documented Forgejo shared workflow runs
+  network checks separately. Preserve Study's explicit unit and disposable-DB
+  integration jobs; shared Vitest's default command is not equivalent.
+- [Secrets](https://git.cmu.dev/ScottyLabs/kennel/src/commit/8c3061250bbb0cd144b1134a2ee03cbdd3bbdefa/sites/docs/src/guides/secrets.md)
+  and [Previews](https://docs.kennel.scottylabs.org/guides/previews/): use
+  the existing project and profiles, keep secret values out of Git and the Nix
+  store, and treat preview databases as disposable. The guides are public;
+  their published content and the inspected source are not proof of the exact
+  revision running in production. Recheck documentation and lock before PR.
+
+### Decisions for the lead
+
+**D1 - Node, pnpm and Kennel pinning.** The inspected Kennel Node helper
+selects Node 24 and pnpm 12; Study's current CI and service package use Node
+22\. Propose one reviewed Kennel revision in `flake.lock`, with nixpkgs and
+flake-parts following Kennel; pin the toolchain consistently across shell, CI
+and runtime if tests pass. This is platform alignment, not an already-proven
+upgrade or a claim that `@main` is reproducible.
+
+- A. **Recommended:** use the Kennel-provided Node/pnpm versions consistently,
+  after compatibility testing; record exact resolved versions and pin policy.
+- B. Keep Node 22 where needed, with a documented compatibility reason and
+  explicit exit plan; verify any mixed-version build and runtime.
+
+**Lead choice:** A
+
+**D2 - Dependency lifecycle scripts.** The prototype installed successfully
+with six dependency scripts denied, but that does not prove the policy works
+for every platform or feature. The project also runs its own `prisma generate`
+postinstall. Inspect each script, including native bindings, and test the
+resulting clean installations and offline builds before selecting a policy.
+
+- A. **Recommended:** use an explicit per-package allow/deny policy, approve
+  only scripts demonstrated necessary and document why; run Prisma generation
+  explicitly where Nix's script-disabled install requires it.
+- B. Another policy chosen by the lead after the script review.
+
+**Lead choice:** A - review each dependency lifecycle script and explicitly
+allow or deny it. The lead provisionally chose to deny the six currently
+identified scripts, subject to remaining platform and Nix tests; Study's own
+Prisma generation remains enabled. Revisit individual choices with the lead if
+verification shows a script is needed or a new script appears.
+
+**Script review in progress:** The current pnpm experiment reports six scripts.
+`@prisma/client` initializes a stub and can trigger client generation;
+`@prisma/engines` downloads the query/schema engines; `prisma` checks the Node
+version; `core-js` prints a support message; `protobufjs` checks dependent
+version conventions; and `unrs-resolver` checks for its native binding and can
+attempt a fallback install/download if it is missing. Prisma engine acquisition
+and native bindings need particular attention on a clean machine and offline
+Nix build. A disposable Linux ARM64 install succeeded with all six denied and
+the project's own `prisma generate` enabled; the lead provisionally approved
+this policy, subject to x86-64 Linux, other systems and Nix verification.
+`fsevents` is a macOS optional package for which npm's
+earlier install reported a script; inspect actual pnpm behavior on macOS too.
+
+**D3 - Service package and Prisma engines.** `buildPnpmPackage` is documented
+for copying one build-output directory; Study also needs a runnable standalone
+server, static files, Prisma CLI/migrations, pinned matching native engines and
+a startup wrapper. pnpm symlinks make the old npm copy commands insufficient.
+
+- A. **Recommended investigation:** extend the shared helper using a supported
+  customization if possible, with explicit generated client and complete
+  migration closure; retain matching existing Prisma 5 engines unless tests
+  establish an equally compatible platform-provided package.
+- B. Use a project-owned Nix derivation built on the shared pnpm dependency
+  infrastructure if the helper cannot express the complete service cleanly;
+  document ownership and why the shared helper alone is insufficient.
+
+**Lead choice:** A, confirmed after review of the prototype: proceed with the
+shared pnpm helper approach, while correcting the identified dependency, cache,
+and CI gaps. The prototype is not approved as an unchanged final patch; review
+remaining design decisions separately.
+Begin replacing the app flake with this approach and its reviewed Kennel lock.
+Keep cache and hook enforcement decisions open, and treat the branch as
+incomplete until the Nix build, deployment-like runtime and hooks are verified.
+Validate the installed Prisma engine commit and the copied CLI dependency set
+at build time, so dependency updates fail visibly instead of silently omitting
+runtime files. Retain the existing `AGENTS.md` exclusion and approved unit-hook
+scope. Remove the npm lock when the pnpm-based flake replaces the npm build.
+Preserve the existing `migration`, `migrate`, and `studio` developer commands
+through Kennel's documented shell scripts, and preserve the local Unix-socket
+Prisma URL role adjustment after Kennel sets its PostgreSQL URL. Ignore the new
+`.scottylabs/` development state directory; verify actual shell entry and data
+migration before removing the old devenv files.
+
+**Concrete prototype to review:** starting from the shared
+`helpers.buildPnpmPackage`, an `overrideAttrs` adds the existing matching
+Prisma engine derivation and OpenSSL, explicitly runs `pnpm exec prisma generate` before the Next build, and replaces the default output-copy phase. It
+copies the standalone Next server, static/public files, Prisma schema and
+migrations, and the Prisma CLI plus the five currently resolved
+`@prisma/engines`, `engines-version`, `debug`, `fetch-engine`, and
+`get-platform` packages into the runtime closure. It runs `autoPatchelf` again
+on the copied server so Sharp's library paths refer to the output instead of
+the deleted build directory, then wraps startup to migrate and launch Next. The
+complete difference from the current `flake.nix` is captured in
+[`pr-103-kennel-prototype.diff`](pr-103-kennel-prototype.diff) for concrete
+review, and the original temporary source remains at
+`/private/tmp/study-flake-pre-cache-prototype.nix`. The diff is a snapshot of
+the experiment, **not a patch to apply as-is**: its explicit revision, hooks
+setup, cache behavior, runtime dependency list, and development shell still
+need the decisions and corrections described here. A Linux x86-64 container build and basic
+database/startup checks succeeded with the sandbox limitations described below;
+the image-cache crash and actual nixbot verification remain open. The explicit
+Prisma dependency list must be checked against the installed CLI on updates;
+consider a more maintainable closure strategy before adopting the exact code.
+A local inspection of the installed Prisma 5.16.1 manifests confirms that its
+CLI directly depends on `@prisma/engines`, which directly declares those four
+other packages. This supports the prototype's list for this installation, but
+is not proof that a future version has the same closure; validate it in the
+packaging build instead of silently relying on a hard-coded list. Recursively
+inspecting the currently installed package manifests confirms the five-package
+list covers their declared runtime dependency graph; it does not prove dynamic
+loads or future package versions are covered.
+
+**Engine guard gap:** `test/run-postgres-integration.sh` compares the installed
+CLI's engine commit only when `STUDYSTARTER_PRISMA_ENGINE_COMMIT` is set, but
+the current project workflow and prototype do not set it. The existing guard
+was already conditional before this migration; the new mismatch unit test
+proves only the conditional check, not that normal CI activates it. Arrange for
+the Nix CI path and package build to obtain the engine commit from the same Nix
+derivation and compare it with the installed Prisma CLI automatically; keep
+non-Nix local runs usable. In the existing integration job, obtain the commit
+from the engine derivation's `version` attribute and pass it to the test runner;
+the package build must make the same comparison. Verify both a matching value
+and a deliberately mismatched one, and do not claim the real CI check works
+until it runs. The integration job now reads the engine derivation's `version`
+and passes it into the guard; an offline evaluation of the current derivation
+returned the expected commit. The new flake build also compares that commit and
+the CLI's recursively declared runtime package set before generating Prisma.
+The extracted build guard accepted the matching local graph and rejected a
+mismatched commit; the test-runner unit suite passed (3 tests). This does not
+prove the job or package build works on Forgejo.
+
+**Implementation progress:** `flake.nix` and `flake.lock` now contain an
+initial Kennel/pnpm service implementation using the reviewed helper approach;
+the npm lock has been removed. The flake parses, and an isolated nonsecret
+copy evaluated the macOS ARM dev-shell and Linux x86-64 Kennel check offline.
+Evaluation is not a build or a shell/preview test. The existing developer
+commands and local Prisma socket URL adjustment have been carried over to the
+Kennel shell configuration, and `.scottylabs/` is ignored; the revised macOS
+shell evaluated offline but has not been entered or tested with local services.
+The old devenv configuration remains until parity is verified. The prototype
+snapshot is historical and differs from the actual implementation. Cache
+behavior remains unresolved; the revised hooks check has evaluated but has not
+been built or run. Do not merge or deploy this branch in its current state.
+
+**D4 - Shared Vitest hook and project tests.** Kennel's default hook discovers
+legacy tests and skips DB tests without `DATABASE_URL_TEST`. Study's CI has
+separate unit and integration jobs, which the lead has chosen to retain.
+If the same unit suite runs in both the hook and Forgejo job, a PR may run it
+twice: nixbot builds the hook check and Forgejo runs the project job. Nix may
+reuse a cached check when its inputs are unchanged. The documentation describes
+a nixbot build farm and a Forgejo `native` runner but does not establish whether
+they use the same host or compete for the same capacity. Measure the actual
+setup and timings when access returns; do not assume separate hardware.
+
+- A. Configure the shared hook to run the existing unit suite
+  after Prisma generation; keep integration as the separate required project
+  job. Review how the selected module supports the override; this can duplicate
+  unit work in nixbot and Forgejo.
+- B. Bring the legacy tests and database setup into an equivalent shared hook,
+  while retaining both existing CI jobs until the lead approves any change;
+  this may duplicate both suites and increase run time.
+- C. Investigate keeping the unit pre-commit hook locally while excluding that
+  hook only from nixbot's hooks check, with the existing Forgejo unit and
+  integration jobs still required. The inspected module has a
+  `scottylabs.hooksCheck.skip` option, but its support and any policy constraints
+  need verification; never silently remove tests or claim the two checks are
+  equivalent. Compare status behavior and timings with A before choosing.
+
+**Lead choice:** C - keep a local unit pre-commit hook and investigate excluding
+it from nixbot's hooks check while retaining the existing Forgejo jobs. All
+choices retain explicit local `pnpm run test:unit`,
+`pnpm run test:integration`, and `pnpm run test:all` commands.
+
+**December 27 lead decisions:** temporarily disable Kennel's new oxlint and
+`treefmt` hooks both locally and in nixbot; retain Study's existing test jobs,
+typechecking, and other hooks. `treefmt` also covers Nix, Markdown, YAML, TOML,
+and comment formatting, so those formatting checks are also suspended until
+the cleanup workstream restores them. Do not disable the separate `taplo-check`
+validation. Temporarily use Next's `next typegen` and Study's existing
+`tsc --noEmit` for typechecking. Test real hook setup and do not claim this is
+identical to Kennel's `tsrs`. In the later cleanup workstream explicitly
+investigate and update the TypeScript configuration for Kennel's `tsrs`, compare
+the diagnostics, get lead approval for behavior-affecting changes, and restore
+the supported checker once verified. Temporary hook changes must be removed.
+
+**D5 - Platform lint/format hooks and shared CI.** Enabling the Node module
+also adds oxlint, oxfmt and typechecking; the lead has deferred current lint
+findings to a later PR. Kennel's guide describes a genuine shared network
+workflow and governance-required statuses, but actual enforcement and any
+supported exception for this repo are unconfirmed.
+
+- A. Add the genuine documented shared workflow alongside Study's tests, and
+  run the hooks to establish a baseline. If findings conflict with the deferred
+  lint decision, stop and present exact failures and supported options before
+  changing enforcement or fixing unrelated code.
+- B. Defer adding the shared workflow or adjust hook policy only after the lead
+  chooses an evidence-based alternative and its impact is understood.
+
+**Lead choice:** A. Use the documented shared workflow reference
+`ScottyLabs/kennel/.forgejo/workflows/checks.yml@main`, following ScottyLabs
+practice. This refers to Kennel's `main`, not Study's: the shared workflow
+checks out Study and runs Study's `nix run .#ci`. Kennel can update the shared
+workflow independently of a Study commit; Study's flake lock separately pins
+the Kennel Nix input and does not pin the workflow. Add the documented shared
+workflow now alongside the existing test workflow. Its `.#ci` command depends
+on the Kennel flake migration, so this intermediate branch is not ready to push
+or expect that new workflow to pass until the flake has been updated. The
+workflow YAML was parsed locally and its reference and triggers were checked;
+the workflow itself has not run in Forgejo.
+
+**Actual prototype check, December 24:** on x86-64 Linux in the temporary Nix
+container, the hooks check skipped Vitest as D4 intends. `deadnix`, `gitleaks`,
+`shellcheck`, `statix`, and `taplo-check` passed. `block-ai-slop` rejected the
+generated `AGENTS.md` punctuation; `oxlint` reported hundreds of errors across
+multiple batches; `treefmt` proposed many formatting changes and also reported
+an `oxfmt` error for `pnpm-lock.yaml`; and `tsrs` rejected the existing
+`tsconfig.json` `baseUrl` option (TS5102). The prototype has not established
+whether other type errors remain after that diagnostic. This check was run
+with relaxed nested Nix sandbox settings inside Docker, not on nixbot. The
+lead's D5 instruction is to stop before changing lint enforcement or making
+unrelated cleanup and present the exact results/options. The lead subsequently chose to temporarily skip the new lint and formatting
+hooks and use the existing TypeScript compiler, as recorded above.
+
+**Lead follow-up:** investigate narrow temporary exceptions and equivalent
+typechecking, then present exact changes before applying them. Initial review:
+
+- Retain the previously approved exception for the generated `AGENTS.md` in
+  the new pre-commit configuration, scoped to that file rather than disabling
+  the entire `block-ai-slop` hook.
+- The oxlint output contained 1,835 reported errors over eight batches in this
+  prototype. Examples include 457 `typescript(no-unsafe-member-access)`, 303
+  `typescript(no-unsafe-call)`, 173 `landmines-testing(no-test-doubles)`, and
+  98 `anti-slop(no-module-mocking)` diagnostics. These are not all formatting
+  recommendations and their actual behavior implications have not been
+  individually reviewed. Compare a checked-in baseline or scoped exclusions
+  against a temporary hook disablement; state exactly what future code would
+  and would not be checked. Do not automatically fix the findings.
+- `treefmt` proposes existing-source changes and its `oxfmt` invocation reports
+  an error on `pnpm-lock.yaml`. Investigate whether the generated lockfile can
+  be excluded without losing useful formatting checks, and how to defer the
+  existing formatting baseline without concealing new changes. Do not reformat
+  existing files as part of this investigation.
+- `tsrs` rejects `baseUrl` before demonstrating whether other diagnostics
+  exist. In an isolated macOS copy, TypeScript 5.9's `tsc --noEmit` passed with
+  and without that field, and a comparison of 2,978 distinct reported module
+  and type-reference resolutions found no differences for the current graph.
+  This does not establish Next build/runtime equivalence or that `tsrs` will
+  pass. An alternative is a temporary hook using the project's existing
+  TypeScript compiler; a clean temporary copy passed Next 16's documented
+  `next typegen` followed by `tsc --noEmit` with dummy build configuration.
+  That sequence avoids relying on ignored `next-env.d.ts` files from a prior
+  build. Test the actual Nix hook and present the config and scope before any
+  replacement or `tsconfig` behavior change.
+
+**Further exception investigation, December 25:** the 1,835 oxlint reports
+include locations in at least 89 distinct files; the location parser identified
+1,828 reports, so that file count is a lower bound. The formatter reported
+changes to 109 distinct files, including application code, tests, documentation,
+and `pnpm-lock.yaml`. These are observations from the temporary check, not edits
+to the working tree. Kennel configures oxlint to apply safe fixes by default;
+any baseline or comparison must first prevent automatic changes, and then verify
+that it catches new findings. `treefmt` enables more than JavaScript formatting:
+skipping the entire hook would also skip the configured Nix, Markdown, YAML,
+TOML and comment formatting checks. Its lockfile failure and lockfile formatting
+change require checking **each** formatter that selects that file, not just
+oxfmt.
+
+Investigation options before the December 27 lead decisions (some are now
+superseded; see the decision and implementation progress above):
+
+1. Carry forward the existing single-file exception using the new module's
+   `pre-commit.settings.hooks.block-ai-slop.excludes = [ "^AGENTS\\.md$" ];`.
+   Other files remain covered; confirm the evaluated hook's exclusion and run it.
+1. Keep the D4 setting that skips `vitest` only in the Nix hooks check, retaining
+   the local hook and the separate CI unit and integration jobs.
+1. For typechecking, evaluate a temporary replacement for the `tsrs` hook entry
+   that runs `next typegen` followed by the project's installed `tsc --noEmit`,
+   and generate Prisma's client in the isolated hooks setup if needed. Supply
+   safe dummy build configuration only where required. This retains the current
+   project compiler's full check, but is **not** identical to the newer `tsrs`
+   compiler; test the actual Nix check and local hook before adopting it. Do not
+   remove `baseUrl` solely on the strength of the resolution comparison above.
+1. For lint and format, choose and test an explicit temporary policy before
+   changing either hook. A per-diagnostic baseline could flag new findings in
+   existing files, but requires a carefully tested comparator, stable diagnostic
+   identity, and a reviewed way to update the baseline. File exclusions are
+   simpler, but would also hide new problems anywhere in excluded files. Skipping
+   either full hook is simpler still, but loses its checks everywhere. No
+   candidate has yet been verified against the real hooks check, and the
+   platform's acceptance of exceptions is unknown. The final cleanup workstream
+   must remove whichever exception is chosen. Avoid treating the current errors
+   as harmless formatting; the new lint rules cover behavior as well.
+
+**December 27 implementation:** `flake.nix` now disables `oxlint` and
+`treefmt` for both local hooks and the Nix hooks check, retaining the separate
+TOML check and other hooks. It replaces the `tsrs` entry with `next typegen`
+then `tsc --noEmit`; the Nix hooks setup supplies nonsecret dummy values for the
+configuration and generates Prisma's client. An isolated macOS project copy
+passed that command sequence with the same dummy environment, and the Linux
+hooks derivation evaluated. The derivation has not yet been built on nixbot;
+evaluation does not prove it passes or that every hook has the expected status.
+The local hook depends on a configured project environment and must be tested
+from the real dev shell. The existing `AGENTS.md` exclusion and D4 Vitest skip
+remain configured. Remove all temporary overrides in the final cleanup.
+
+**D6 - Local PostgreSQL state.** Kennel's current module creates a
+version-specific local PostgreSQL 19 cluster under `.scottylabs`; an existing
+devenv database will not automatically move. Inspect local setup without
+reading or copying private data into Nix.
+
+- A. Provide documented opt-in export/import instructions for local data and
+  a clean-start path, leaving old data untouched until the developer verifies
+  the new database.
+- B. Document a clean local database only, after the lead confirms local data
+  need not be retained.
+
+**Lead choice:** A
+
+**D7 - Public configuration and secrets.** Study currently builds
+`NEXT_PUBLIC_*` values into its Next bundle; Kennel documents a runtime public
+configuration endpoint. `src/env.js` also maps injected variables to the
+existing Better Auth and Calendar contracts.
+
+- A. Preserve current public-value behavior and authentication/Calendar
+  environment contract in this PR, then move suitable public values to Kennel's
+  runtime configuration in the immediately following workstream 3A PR.
+- B. Adopt Kennel's runtime public configuration in this PR, after a separate
+  design and tests for loading, fallbacks, exposure and behavior changes.
+
+**Lead choice:** A - preserve behavior in the Kennel PR and create an immediate
+separate follow-up PR for Kennel public configuration. Do not place secret
+values in a Nix derivation or commit them; don't change Better Auth architecture
+in this workstream.
+
+**D8 - Production data and rollout.** The observed source names PostgreSQL
+databases by project and branch, but the identity and access rights of today's
+production database are not verified. Startup currently applies Prisma
+migrations automatically; a package rollback does not undo schema changes.
+In the disposable Linux prototype, `prisma migrate deploy` created a missing
+database when the test role had permission; successful migration alone cannot
+prove the service connected to the existing production data.
+
+- A. **Recommended:** require evidence of database identity, tested backup and
+  restore ownership, permission and migration compatibility, successful
+  authenticated preview, and a lead-approved rollback plan before merge or any
+  action that could deploy the new production revision.
+- B. Another explicit, reviewed rollout chosen by the lead after the evidence
+  is available. Record any unmet gate rather than treating an outage as consent.
+
+**Lead choice:** A. **Who can verify backups/restore and production DB
+identity when access returns?** Lead
+
+**December 27 lead decision:** investigate a writable directory for Next's
+built-in cache first. Determine Kennel's writable runtime directories, safe
+per-deployment isolation, lifetime, disk usage limits, and whether other Next
+cache writes need support. Prototype and test it without assuming success; if it
+is unsuitable, present the evidence and alternatives before choosing another
+solution. A packaged-app image request must pass before deployment.
+
+**Why the problem surfaced now:** `main` locks Next 14.2.35 and already
+packages the server in the read-only Nix store; the Next 16 upgrade changes the
+image-cache implementation before this Kennel branch is applied. Next 14's
+[source](https://github.com/vercel/next.js/blob/v14.2.35/packages/next/src/server/image-optimizer.ts)
+treats image-cache read failures as misses and catches/logs write failures.
+Next 16's [source](https://github.com/vercel/next.js/blob/v16.5.3/packages/next/src/server/image-optimizer.ts)
+adds eager initialization of an image disk-cache LRU. This is a plausible
+explanation of the newly observed unhandled directory error, not proof of the
+precise exception path or the behavior of the currently deployed revision.
+The production service's actual version, filesystem, image requests, and logs
+have not been verified. Local Next development runs from a writable project
+directory and is not a test of the deployed Nix layout.
+
+**D9 - Next image cache on Kennel's read-only filesystem.** In the x86-64
+prototype, first startup applied all eight migrations and `/api/health` and `/`
+returned 200, but an optimized-image request caused an unhandled `EACCES` when
+Next attempted to create `.next/cache` in the Nix store; the process stopped.
+The lead asked to investigate a custom cache handler before choosing a solution.
+The installed Next 16 documentation says the `cacheHandler` API can handle
+optimized images when `images.customCacheHandler` is enabled, but it also
+handles other server cache entries. A production implementation must preserve
+binary/Map values, expiry and tag revalidation semantics, bound storage and
+handle failures; the separate `cacheHandlers` API covers `use cache` directives.
+Kennel documents a Valkey resource, but its inspected module provisions it per
+service, so shared multi-instance behavior must not be assumed. An ephemeral
+in-process handler or `/tmp` cache is a different persistence/coordination
+choice. The simpler documented `images.maximumDiskCacheSize = 0` avoids the
+disk image cache while retaining optimization, with potential repeated CPU work;
+another possibility is a safely writable runtime layout for Next's built-in
+cache. Compare implementations and test image responses, cache hits, expiry,
+read-only behavior, failures and any route-cache effects; present the options
+and trade-offs before the lead chooses. Do not deploy this prototype as-is.
+
+| Candidate | What it provides | Costs and evidence still needed |
+| --- | --- | --- |
+| Next's built-in image cache disabled | Set the documented `images.maximumDiskCacheSize` to `0`; image optimization remains enabled and no custom cache implementation is introduced. | No on-disk image cache; repeat optimization may cost CPU. Confirm actual response/cache behavior and any effect on other filesystem caches in the packaged app. |
+| Writable temporary directory with Next's built-in cache | Preserve Next's own image cache and eviction implementation, using a writable runtime layout rather than the Nix store. | The layout, size limits, startup cleanup, service isolation and behavior across restarts need design and tests. Next may also write other cache paths; do not assume a single symlink covers them. |
+| Custom in-process handler | A bounded memory cache can avoid disk writes and retain hits within one process without provisioning another service. | Next's `cacheHandler` also handles page and data entries; correct expiry, binary/Map values, invalidation, failure behavior and memory limits become our responsibility. Cache is lost on restart and is not shared across processes. |
+| Custom Valkey-backed handler | Use Kennel's documented Valkey resource for a separate cache store and consider persistence and eviction configuration. | Adds a service and a cache integration to maintain. The platform's documented per-service isolation does not prove cross-instance coordination. Test socket support, serialization, revalidation, eviction, outages, preview isolation and cleanup before committing. |
+
+**Installed Next source review, December 25:** with no custom image handler,
+`maximumDiskCacheSize: 0` makes the image cache return cache misses and skip
+writes instead of initializing its disk LRU. It does not disable image
+optimization or prove that other server cache paths are writable. A custom
+handler receives image keys and binary image data as well as other cache entry
+types; Next treats errors during image-cache reads as misses and logs image-cache
+write errors. The image handler is instantiated separately from the ordinary
+incremental-cache handler, so an in-process implementation must not assume the
+two instances share memory. These are observations of the installed Next
+version, not an end-to-end packaged test or a guarantee for future versions.
+A local unit probe of the installed image-cache class confirmed that setting the
+limit to zero skips disk initialization and writes and returns cache misses; it
+did not exercise an optimized image request or the Nix package.
+
+**Writable-directory investigation, December 27:** Kennel's inspected
+systemd service sets `ProtectSystem=strict`, `ProtectHome=yes`, `DynamicUser`,
+and `PrivateTmp=yes`; its documentation describes `/tmp` as the private writable
+location. That makes a per-service temporary cache plausible, but its cleanup,
+size and failure behavior need verification on the deployed platform. Next's
+image cache uses `.next/cache/images`; its fetch cache also uses `.next/cache`,
+while route/page cache writes may use locations under `.next/server`, including
+`route-cache`. Redirecting only the image path does not establish that all
+other cache writes work. In a disposable macOS unit probe, the installed Next
+image-cache class returned a miss, wrote through a `.next/cache`-style symlink
+to a writable directory, and returned a hit. This did not exercise image
+optimization, concurrent requests, expiration, a read-only Nix package, Linux,
+route caches, or systemd isolation. Investigate and review a complete writable
+runtime layout and a bounded disk policy before applying it.
+
+**Prototype results:** a disposable custom in-memory handler using Next's
+documented API was packaged in the x86-64 Nix experiment, but an image request
+terminated the process with exit 139. The cause is not established; x86-64
+emulation, native libraries, the experimental handler, and other factors have
+not been isolated. This is not evidence that a custom handler is unsuitable.
+An attempt to repeat the build on native Linux ARM64 was rejected by automatic
+approval review because it would combine a third-party image, a mounted project
+copy and network access, creating possible project-data exposure. It was not
+run. The lead chose to defer further Linux environment setup if there is no
+indication that Forgejo itself requires it. The image failure is a demonstrated
+deployment risk, but does not by itself show a Forgejo-specific problem; the
+SIGSEGV cause remains unknown. Defer end-to-end Linux package and image testing
+to the restored platform or an appropriate available Linux host, and continue
+independent migration work. A successful CI package build alone is not an image
+request test: verify a preview or equivalent packaged runtime explicitly before
+merge/deployment. Do not promote the experimental handler to production.
+
+### File-by-file implementation plan
+
+Perform independent research and test fixtures while choices are pending; do
+not implement an option requiring a lead selection until it is chosen.
+
+1. **Baseline and lock conversion - `package.json`, `package-lock.json`,
+   `pnpm-lock.yaml`, possibly `pnpm-workspace.yaml`, `.nvmrc`.** In an isolated
+   clean checkout, record Node, npm, pnpm and all resolved versions; import the
+   npm lock using the D1 toolchain; compare direct and transitive versions and
+   peer/optional resolution. Review the three known changed dev dependency
+   versions and any new differences with the lead if they are material. Remove
+   the npm lock only when the package, CI and Prisma guard are updated together.
+   Set the package-manager/engine declarations to the approved versions and
+   record D2's explicit script policy. Verify a fresh frozen install and Prisma
+   client generation; do not copy an existing `node_modules` as proof.
+1. **Tests and CI - `test/run-all-tests.sh`, `test/run-integration.sh`,
+   `test/run-postgres-integration.sh`, `.forgejo/workflows/test.yml`.** Replace
+   npm/npx calls with reviewed pnpm equivalents. Replace the npm-lock engine
+   lookup with a pnpm-compatible check tied to the installed Prisma CLI; verify
+   both matching and deliberately mismatched engine commits. Preserve unit
+   discovery, integration ordering, isolated `DATABASE_URL_TEST`, failure
+   propagation and job names. Use the approved pinned Node/PostgreSQL tools and
+   engine outputs. Add the genuine shared `.forgejo/workflows/ci.yml` only
+   according to D5; never use an empty placeholder to satisfy a convention.
+1. **Kennel flake - `flake.nix`, `flake.lock`, possible extracted Nix files.**
+   Import the documented module, follow approved inputs and cache settings,
+   declare `study`, `scottylabs.node`, `scottylabs.postgres`, Ricochet, and
+   `services.web` with `cmustudy.com`. Keep previews enabled. Define the actual
+   executable with `meta.mainProgram`, preserve the Prisma engine output needed
+   by CI, and ensure the service reads Kennel's allocated port and URL. Include
+   supported shell systems and Linux package targets; don't claim an Intel Mac
+   shell works without testing. Evaluate conventions against the real repo and
+   inspect the generated manifest, not a fixture with placeholder files.
+1. **Package and startup - `flake.nix` and any new Nix packaging file.** Apply
+   D3 after proving a prototype. Generate the Prisma client in an offline Nix
+   build with engine versions matching the lock; package the standalone server,
+   Next static assets, `public`, migration CLI, schema and migrations with no
+   dangling pnpm symlinks. Preserve socket URL/role handling, `HOSTNAME` and
+   `PORT`, fail startup when migration fails, and start the server only after
+   migrations succeed. Keep only nonsecret dummy values at build time. Prove
+   first startup, repeat startup and failure propagation using a disposable DB.
+1. **Hooks - Nix hook configuration and any root hook config.** Add generation
+   after Kennel's filtered dependency setup; apply D4 and D5 without replacing
+   the existing jobs. Inspect actual oxlint/oxfmt/typecheck and generated
+   `AGENTS.md` hook results before selecting scoped settings. Preserve the
+   lead's deferred lint-cleanup decision; report new checks that would conflict.
+1. **Development and onboarding - `README.md`, `devenv.nix`, `devenv.yaml`,
+   `devenv.lock`, `shell.nix`, `.gitignore` as appropriate.** Document Lix/Nix
+   cache setup, OpenBao login, `nix develop`, Pitchfork, pnpm commands, Prisma
+   migration/studio commands, tests and teardown; cover Windows via WSL2. Apply
+   D6's local data plan. Remove old devenv configuration only after equivalent
+   secrets, processes, hooks, scripts and supported-platform checks are proven;
+   assess each old file's actual use rather than deleting it by assumption.
+1. **Environment and resources - `secretspec.toml`, `src/env.js` only if
+   approved.** Map names and profiles without recording values. Preserve D7's
+   chosen public/auth/Calendar behavior and account for `APP_URL`, relay, port,
+   socket and `PGUSER`. Study's initial migration runs `CREATE EXTENSION IF NOT EXISTS citext`; the inspected Kennel extension convention lists other
+   extensions, so test a fresh deployment-like database and actual role's
+   ability to run the migration. Do not assume the default `pg_uuidv7` setting
+   provisions `citext` or that a local superuser proves deployed permissions.
+1. **Living plan and review - this document.** Record decisions, commands,
+   versions, failures, fixes, supported platforms and remaining gates as work
+   happens. Keep commits reviewable within the one PR. Revalidate descendants
+   after any parent-branch change; push and merge Next, Zod and this PR in order
+   only when the lead performs or authorizes those actions.
+
+### Verification and acceptance
+
+| Gate | Required evidence |
+| --- | --- |
+| Clean install and behavior | Fresh checkout, pinned `pnpm install --frozen-lockfile`, approved script policy, generated client, no unintended lock changes; `pnpm run test:unit`, `pnpm run test:integration`, `pnpm run test:all`, `pnpm exec tsc --noEmit`, build and lint baseline. Preserve the agreed existing lint deferral and report actual new findings. |
+| Test safeguards | Automated cases demonstrate an engine mismatch fails, test database cannot equal development DB, unit failure prevents integration, and a disposable DB is cleaned up; avoid redundant tests already covering these contracts. |
+| Nix and packaging | Evaluate shell and service outputs, then **build** `checks.x86_64-linux.hooks`, `checks.x86_64-linux.kennel`, and the actual Linux service package on a suitable builder. Inspect manifest service, custom domain, resource, previews and executable; check no missing symlinks or secret values. Evaluate and build ARM Linux where supported and record real coverage. |
+| Deployment-like startup | With matching Linux native engines and a disposable PostgreSQL socket/role resembling Kennel, apply all migrations including `citext`, start packaged service, check `/api/health`, homepage and assets, repeat startup, and confirm migration failure blocks readiness. Verify database identity and permissions separately for actual production. |
+| Developer systems | Real clean setup on Apple Silicon macOS and available Linux/WSL2 systems: shell, Pitchfork, database, relay, pnpm install, Prisma, tests and app. Mark any unavailable host as unverified; do not imply an evaluation proves it works. |
+| Forgejo and preview | Once sign-in returns, push/open the stacked PRs in order; require project CI, actual nixbot builds and applicable shared checks. On the Kennel PR, verify preview URL/status, health, local and preview sign-in/sign-out, session, representative group behavior and Calendar connection/relay. A comment depends on platform token configuration; a green health check is not an auth test. |
+| Production and rollback | Satisfy the lead's D8 choice with evidence before merge if merge triggers deployment. Record currently running commit, production database identity, backup/restore and migration/rollback plan; verify running commit, health and representative behavior after rollout. Stop if identity or safe recovery is unknown. |
+
+**Current blockers:** ScottyLabs sign-in and platform-team assistance were last
+reported unavailable; confirm access before platform-dependent checks. The
+Linux x86-64 prototype build and basic Prisma startup checks described below ran
+in a temporary Docker environment with relaxed nested sandbox settings. They do
+not prove the current revised package, full Prisma closure, cache behavior, or
+nixbot build. The lead chose to defer further Linux environment setup while no
+Forgejo-specific need is established. Authenticated flows, preview, and safe
+production rollout remain unverified.
+
+**Lead direction for verification:** Docker is now available as a temporary
+Linux test aid. Do not make Docker a required development or CI dependency after
+the migration; the supported contributor workflow remains Nix and Pitchfork.
+Verify the actual builder access and record precisely what Docker testing can
+and cannot establish.
+
+**Implementation progress, December 24:** converted the package-manager pin,
+test scripts and project CI commands to pnpm/Node 24, imported the pnpm lock,
+and added regression tests for unit/integration ordering, argument forwarding
+and rejection of a mismatched Prisma engine. The three new tests passed on the
+Mac using Node 24. A clean temporary Linux ARM64 install with the provisionally
+approved dependency-script policy generated Prisma Client; 144 unit tests,
+the Next build and a typecheck after that build passed. Seven integration tests
+also passed against a disposable Unix-socket PostgreSQL instance in Linux
+ARM64. That Linux run supplied `DATABASE_URL_TEST` explicitly; it did not test
+the runner's automatic provisioning path there. Docker is used only in
+temporary research copies. An x86-64 Linux Nix prototype built the service and
+manifest after copied native libraries were repatched. Its packaged startup
+applied all migrations, served health and homepage, and restarted without new
+migrations; an unavailable database socket caused migration failure before the
+server started. Its image request then exposed the read-only cache crash in D9.
+The test database used a local superuser, so it does not establish production
+role permissions. Nested Nix sandbox and syscall filtering had to be disabled
+inside that container because Docker rejected its seccomp setup, so this is not
+proof of a sandboxed nixbot build. The
+repository is in an intermediate state: the old npm flake has not yet been
+replaced and the npm lock remains.
+
+The pinned pnpm 12 added a separate package-manager boot document to the lock
+even during an initially frozen install outside Kennel's shell. The inspected
+Kennel shell sets `pm_on_fail=ignore`; pnpm documentation says that setting
+changes whether its own pin is written. The locked Nix importer reads the last
+lockfile document. Verify a clean install inside and outside the shell does not
+silently change the committed lock, and test Nix import with the final lock;
+do not claim the lock is reproducible until these are confirmed.
+The two-document lock generated in the isolated Linux install matched the
+branch's copied lock afterward, and an offline frozen lockfile-only check with
+Kennel's `pm_on_fail=ignore` left it unchanged. A full clean install in the
+actual shell and Nix build still needs verification.
+
+## Workstream 3A: adopt Kennel public configuration
+
+**Status: lead-approved separate follow-up PR immediately after the combined
+Kennel/pnpm PR.** Keep current Next build-time public settings in the Kennel PR
+and verify the existing behavior there. Afterward, branch from the verified
+Kennel branch if the PR is not yet merged, or from updated `main` after merge;
+preserve Next -> Zod -> Kennel -> public-configuration PR order. Revalidate after
+any parent changes. This workstream does not approve changing Better Auth or
+exposing any secrets.
+
+Kennel's [public-values guide](https://docs.kennel.scottylabs.org/guides/deploying/#public-values)
+describes public `PUBLIC_*` entries and a `[scopes.public]` list in
+`secretspec.toml`, served as `/_kennel/env.json` to frameworks such as Next.
+Only browser-safe values belong there. The guide also describes a local
+development copy; verify behavior with the actual pinned Kennel version.
+
+1. Inventory each current `NEXT_PUBLIC_*` use, its consumers, build-time and
+   runtime behavior, and actual preview/production differences. Distinguish
+   browser PostHog configuration from the Calendar client ID currently used by
+   server configuration and from server-only secrets. Do not assume the prefix
+   alone means a value must be sent to the browser.
+1. Present the lead with a value-by-value mapping and design options for the
+   client loader, validation, local defaults, unavailable/malformed endpoint
+   behavior, and server-side rendering or hydration. Obtain the lead's choices
+   before changing behavior. Describe whether the same artifact can serve
+   profiles with different values and any remaining build-time settings.
+1. Implement the approved public scope and loader; initialize PostHog only
+   with the intended verified values. Preserve Calendar and authentication
+   behavior unless a separately approved change says otherwise. Remove old
+   build-time values only after all their consumers are migrated.
+1. Add focused tests for valid, missing and invalid public configuration,
+   environment-specific values, and initialization/fallback behavior; run the
+   existing unit, disposable-DB integration, typecheck and build checks. Test
+   local development plus real preview and production-profile behavior when
+   access returns, verifying that no secret is present in browser responses or
+   the generated public configuration.
+1. Update onboarding and deployment docs and this plan. Verify the existing CI,
+   deployment and rollback behavior, and review the PR independently from the
+   Kennel migration. A real deployment and current profile values remain
+   unverified until access is available.
 
 ## Workstream 4: remove the obsolete Railway workflow
 
@@ -1001,8 +1801,9 @@ lead separately decides otherwise; no transition implementation is approved.
 
 ## Workstream 6: package manager and runtime
 
-**Status: decision pending platform research; no migration implementation plan
-yet.** Deno is a JavaScript/TypeScript runtime with a built-in task runner,
+**Status: the lead chose a combined Node/pnpm and Kennel PR.** The concrete
+candidate plan and remaining decisions are in workstream 3. Deno is a
+JavaScript/TypeScript runtime with a built-in task runner,
 dependency management, and development tools. Node is another JavaScript runtime;
 npm manages this project's Node dependencies and scripts. They can coexist:
 using a Deno task to launch a Node program does not mean the program runs on
@@ -1017,14 +1818,14 @@ Node paths, but its provided Node path uses pnpm. An existing npm derivation
 evaluated as a service package in the limited workstream 2 prototype; full
 repository conventions and a Linux build still need verification.
 
-**Lead choice after research:** (A) Node + npm; (B) Node + pnpm; or (C) Deno
-tooling with Node where required. See the long-term comparison above. Record a
-concrete benefit and full command/test parity for any change; retain Node for
-the app unless a separate runtime change is approved.
+**Lead direction:** use Node + pnpm as part of the combined Kennel work, subject
+to completing its testing and remaining design decisions in workstream 3.
+Retain Node for the app unless a separate runtime change is approved.
 
 ## Workstream 7: product and dependency modernization
 
-**Status: Next 16 implementation in progress; other modernization is deferred.**
+**Status: Next 16 and Zod are committed locally, awaiting PR verification;
+other modernization is deferred.**
 Assess the flagged production dependencies and deployed applicability promptly,
 including Next and Better Auth. Record potential Tailwind, Zod/other dependency, lint and
 formatting, UI/hook, and Calendar changes from #103 for separate assessment. For
@@ -1056,6 +1857,14 @@ lead-approved plan and tests. Do not preselect an architecture in the Zod PR.
 | Other modernization | Next 16 in progress; unrelated changes deferred. | Prioritize findings and assess other changes separately. |
 
 ## Final workstream: lint and formatting cleanup
+
+**TypeScript follow-up, explicitly scheduled:** investigate Kennel's `tsrs`
+checker and the `baseUrl` configuration incompatibility; identify safe config
+changes, compare its diagnostics with `next typegen` plus the existing `tsc`,
+and discuss any behavioral or module-resolution impact with the lead. After
+approval and verification, restore the supported checker and remove the
+temporary typecheck override. Restore Kennel's lint and formatting hooks as
+part of this cleanup after reviewing and addressing their findings.
 
 **Lead decision, December 23:** keep the Next 16 ESLint migration and defer all
 current lint findings to one focused cleanup PR after Kennel migration and the

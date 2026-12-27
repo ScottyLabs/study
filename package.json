@@ -4,8 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=20.19.0",
-    "npm": ">=10.8.1"
+    "node": ">=24"
   },
   "scripts": {
     "build": "next build",
@@ -16,7 +15,7 @@
     "dev": "next dev",
     "postinstall": "prisma generate",
     "lint": "eslint src",
-    "test": "npm run test:unit",
+    "test": "pnpm run test:unit",
     "test:unit": "vitest run src test/unit",
     "test:integration": "bash test/run-integration.sh",
     "test:all": "bash test/run-all-tests.sh",
@@ -75,5 +74,5 @@
   "ct3aMetadata": {
     "initVersion": "7.35.0"
   },
-  "packageManager": "npm@10.8.1"
+  "packageManager": "pnpm@12.9.0"
 }

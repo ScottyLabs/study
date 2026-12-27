@@ -48,6 +48,7 @@ protected.zip
 
 # nix / devenv
 .devenv/
+.scottylabs/
 .pre-commit-config.yaml
 /result
 /result-*

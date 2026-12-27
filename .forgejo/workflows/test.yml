@@ -25,10 +25,10 @@ jobs:
         env:
           PRISMA_QUERY_ENGINE_LIBRARY: ${{ steps.prisma-engines.outputs.path }}/lib/libquery_engine.node
           PRISMA_SCHEMA_ENGINE_BINARY: ${{ steps.prisma-engines.outputs.path }}/bin/schema-engine
-        run: nix shell --inputs-from . nixpkgs#nodejs_22 --command npm ci
+        run: nix shell --inputs-from . nixpkgs#nodejs_24 nixpkgs#pnpm_12 --command pnpm install --frozen-lockfile
 
       - name: Run unit tests
-        run: nix shell --inputs-from . nixpkgs#nodejs_22 --command npm run test:unit
+        run: nix shell --inputs-from . nixpkgs#nodejs_24 nixpkgs#pnpm_12 --command pnpm run test:unit
 
   integration:
     name: Integration tests
@@ -40,18 +40,23 @@ jobs:
 
       - name: Build Prisma engines for NixOS
         id: prisma-engines
-        run: echo "path=$(nix build .#prisma-engines --print-out-paths)" >> "$GITHUB_OUTPUT"
+        run: |
+          engine_path=$(nix build .#prisma-engines --print-out-paths)
+          engine_commit=$(nix eval --raw .#prisma-engines.version)
+          test -n "$engine_path" && test -n "$engine_commit"
+          printf 'path=%s\ncommit=%s\n' "$engine_path" "$engine_commit" >> "$GITHUB_OUTPUT"
 
       - name: Install dependencies
         env:
           PRISMA_QUERY_ENGINE_LIBRARY: ${{ steps.prisma-engines.outputs.path }}/lib/libquery_engine.node
           PRISMA_SCHEMA_ENGINE_BINARY: ${{ steps.prisma-engines.outputs.path }}/bin/schema-engine
-        run: nix shell --inputs-from . nixpkgs#nodejs_22 --command npm ci
+        run: nix shell --inputs-from . nixpkgs#nodejs_24 nixpkgs#pnpm_12 --command pnpm install --frozen-lockfile
 
       - name: Run integration tests against disposable PostgreSQL
         env:
+          STUDYSTARTER_PRISMA_ENGINE_COMMIT: ${{ steps.prisma-engines.outputs.commit }}
           PRISMA_QUERY_ENGINE_LIBRARY: ${{ steps.prisma-engines.outputs.path }}/lib/libquery_engine.node
           PRISMA_SCHEMA_ENGINE_BINARY: ${{ steps.prisma-engines.outputs.path }}/bin/schema-engine
         run: |
           env -u DATABASE_URL -u DATABASE_URL_TEST nix shell --inputs-from . \
-            nixpkgs#nodejs_22 nixpkgs#postgresql --command npm run test:integration
+            nixpkgs#nodejs_24 nixpkgs#pnpm_12 nixpkgs#postgresql --command pnpm run test:integration

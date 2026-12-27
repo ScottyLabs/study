@@ -1,12 +1,193 @@
 {
   "nodes": {
+    "anti-slop": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795180902,
+        "narHash": "sha256-GUyPkrK93zhMhd0qKms7aifHd62xI8pkXA4f087/RuY=",
+        "owner": "dmmulroy",
+        "repo": "anti-slop",
+        "rev": "63dbb09f73438e550a6991dc6d778f979ffbf183",
+        "type": "github"
+      },
+      "original": {
+        "owner": "dmmulroy",
+        "repo": "anti-slop",
+        "type": "github"
+      }
+    },
+    "collar": {
+      "inputs": {
+        "flake-parts": [
+          "scottylabs",
+          "collar",
+          "scottylabs",
+          "flake-parts"
+        ],
+        "nixpkgs": [
+          "scottylabs",
+          "collar",
+          "scottylabs",
+          "nixpkgs"
+        ],
+        "scottylabs": [
+          "scottylabs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795451511,
+        "narHash": "sha256-6VyA7alONIPOGaGHXMNd9BxYaXZ3pC20SOQKlqw4QNQ=",
+        "ref": "refs/heads/main",
+        "rev": "2f262733460caeb64f9e6ceb1c1244fb9285bb26",
+        "revCount": 77,
+        "type": "git",
+        "url": "https://git.cmu.dev/ScottyLabs/collar"
+      },
+      "original": {
+        "type": "git",
+        "url": "https://git.cmu.dev/ScottyLabs/collar"
+      }
+    },
+    "crane": {
+      "locked": {
+        "lastModified": 1796168165,
+        "narHash": "sha256-YWX0RjFUUEPLpV0YAtHc9YNWkcR8Y7RDJ97E5Dmo5gE=",
+        "owner": "ipetkov",
+        "repo": "crane",
+        "rev": "5b11710bb76ad7a97764dc630775a89d34d8c019",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ipetkov",
+        "repo": "crane",
+        "type": "github"
+      }
+    },
+    "crane_2": {
+      "locked": {
+        "lastModified": 1780532242,
+        "narHash": "sha256-D+BsdpxmtUwtqGoY0IXPhHgTlmqgcZKCEo1oMyn7ep0=",
+        "owner": "ipetkov",
+        "repo": "crane",
+        "rev": "59a82a1222dd3b2080b5cc52a1a2e8d5f1b77f37",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ipetkov",
+        "repo": "crane",
+        "type": "github"
+      }
+    },
+    "flake-compat": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1767039857,
+        "narHash": "sha256-vNpUSpF5Nuw8xvDLj2KCwwksIbjua2LZCqhV1LNRDns=",
+        "owner": "NixOS",
+        "repo": "flake-compat",
+        "rev": "5edf11c44bc78a0d334f6334cdaf7d60d732daab",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "flake-compat",
+        "type": "github"
+      }
+    },
+    "flake-parts": {
+      "inputs": {
+        "nixpkgs-lib": [
+          "scottylabs",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796169493,
+        "narHash": "sha256-Ljl9I/IJyDOIfWQtXod8f81JnDgc4HoveQrobekrtX4=",
+        "owner": "hercules-ci",
+        "repo": "flake-parts",
+        "rev": "63bf28d1422cb81de4e64a29cb4c7b92ca5d97fc",
+        "type": "github"
+      },
+      "original": {
+        "owner": "hercules-ci",
+        "repo": "flake-parts",
+        "type": "github"
+      }
+    },
+    "git-hooks": {
+      "inputs": {
+        "flake-compat": "flake-compat",
+        "nixpkgs": [
+          "scottylabs",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796777749,
+        "narHash": "sha256-qcyNjaO/v0malsq7dh6Q8xyRVg1Q5GuRKPokD8iQVCM=",
+        "owner": "cachix",
+        "repo": "git-hooks.nix",
+        "rev": "98ad280009bf252197b1ea9f47830b1792c48659",
+        "type": "github"
+      },
+      "original": {
+        "owner": "cachix",
+        "repo": "git-hooks.nix",
+        "type": "github"
+      }
+    },
+    "importPnpmLock": {
+      "inputs": {
+        "nixpkgs": [
+          "scottylabs",
+          "nixpkgs"
+        ],
+        "systems": "systems"
+      },
+      "locked": {
+        "lastModified": 1796131992,
+        "narHash": "sha256-kZ08Qzd0koDsJ0nCWD3BIN913bPuOsnrYI63MZDpSyg=",
+        "ref": "refs/heads/main",
+        "rev": "9410e8763beee95cb8922874b7bb91db1c99515b",
+        "revCount": 32,
+        "type": "git",
+        "url": "https://tangled.org/anish.land/importPnpmLock.nix"
+      },
+      "original": {
+        "type": "git",
+        "url": "https://tangled.org/anish.land/importPnpmLock.nix"
+      }
+    },
+    "mobile-apps": {
+      "inputs": {
+        "nixpkgs-xtool": "nixpkgs-xtool",
+        "treefmt-nix": [
+          "scottylabs",
+          "treefmt-nix"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795419671,
+        "narHash": "sha256-6lXDUh3OwDYt5kAB+e/hLxCUDWgnkc6aF1QIxUSvuCo=",
+        "owner": "ap-1",
+        "repo": "mobile-apps.nix",
+        "rev": "dc4729c8d03a3856b586ad96b896614b1b204922",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ap-1",
+        "repo": "mobile-apps.nix",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1790822859,
-        "narHash": "sha256-69xHQhAeMAD2wDXO7T2pcOZIF9Sga2W+JkmY2a11Ops=",
+        "lastModified": 1796840808,
+        "narHash": "sha256-CiN1yJeCXmymj87irCF6TEvUCqZU7dRwN0C91bQ5t/Y=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "c59305bab2065cfecc4944690d9eedbb56f3a9fa",
+        "rev": "a349d4b3ce421fa2a68b233bf13609665ebf0884",
         "type": "github"
       },
       "original": {
@@ -16,9 +197,252 @@
         "type": "github"
       }
     },
+    "nixpkgs-sccache": {
+      "locked": {
+        "lastModified": 1797031372,
+        "narHash": "sha256-bwW37WXyt+ahJ3DWvIlcldIcRvSVvJG4OYXHYkwKlPA=",
+        "owner": "ap-1",
+        "repo": "nixpkgs",
+        "rev": "1371bc77b6bcbfcff46b1021bf0b99eee96affe2",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ap-1",
+        "repo": "nixpkgs",
+        "rev": "1371bc77b6bcbfcff46b1021bf0b99eee96affe2",
+        "type": "github"
+      }
+    },
+    "nixpkgs-tsrs": {
+      "locked": {
+        "lastModified": 1797931970,
+        "narHash": "sha256-53SRT+gDRmVBBWQxeD2N2AFwnD4g6wYEU2l97/QyGRQ=",
+        "owner": "ap-1",
+        "repo": "nixpkgs",
+        "rev": "747a6dcc15894517e3037e4a1f6f6e3457fa1712",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ap-1",
+        "repo": "nixpkgs",
+        "rev": "747a6dcc15894517e3037e4a1f6f6e3457fa1712",
+        "type": "github"
+      }
+    },
+    "nixpkgs-xtool": {
+      "locked": {
+        "lastModified": 1795262791,
+        "narHash": "sha256-oKifJGgefGyDCCG/0QENDVySgLDey/CC4vZ+XnypaSs=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "c3b998651c54ff8237b32d2e82055d372d76f140",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "c3b998651c54ff8237b32d2e82055d372d76f140",
+        "type": "github"
+      }
+    },
+    "pyproject-build-systems": {
+      "inputs": {
+        "nixpkgs": [
+          "scottylabs",
+          "nixpkgs"
+        ],
+        "pyproject-nix": [
+          "scottylabs",
+          "pyproject-nix"
+        ],
+        "uv2nix": [
+          "scottylabs",
+          "uv2nix"
+        ]
+      },
+      "locked": {
+        "lastModified": 1794012432,
+        "narHash": "sha256-zBKFTg7tEGApNt+CEKI5+WNNomD5MZqYNBr+r6/Bmdg=",
+        "owner": "pyproject-nix",
+        "repo": "build-system-pkgs",
+        "rev": "bdbc5f8dd2ad6136bb2ccecb14f6ec343965b194",
+        "type": "github"
+      },
+      "original": {
+        "owner": "pyproject-nix",
+        "repo": "build-system-pkgs",
+        "type": "github"
+      }
+    },
+    "pyproject-nix": {
+      "inputs": {
+        "nixpkgs": [
+          "scottylabs",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1793820880,
+        "narHash": "sha256-NUMabnvaL/0Ah9WM9pBMXEp+dQjMSYjezZ/fNjXouLQ=",
+        "owner": "pyproject-nix",
+        "repo": "pyproject.nix",
+        "rev": "d43f0e74444c1f266c640fc49ce6ce6fb69d33c3",
+        "type": "github"
+      },
+      "original": {
+        "owner": "pyproject-nix",
+        "repo": "pyproject.nix",
+        "type": "github"
+      }
+    },
+    "ricochet": {
+      "inputs": {
+        "crane": "crane_2",
+        "nixpkgs": [
+          "scottylabs",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1794109381,
+        "narHash": "sha256-qiVrOzkYjK9xutJyAk1XoJPRd7K7/yP5i4UFFN/q/mg=",
+        "ref": "refs/heads/main",
+        "rev": "69006ccc7d9688e3db5978f1548a1907a1d0b89f",
+        "revCount": 6,
+        "type": "git",
+        "url": "https://codeberg.org/anish/ricochet"
+      },
+      "original": {
+        "type": "git",
+        "url": "https://codeberg.org/anish/ricochet"
+      }
+    },
     "root": {
       "inputs": {
-        "nixpkgs": "nixpkgs"
+        "flake-parts": [
+          "scottylabs",
+          "flake-parts"
+        ],
+        "nixpkgs": [
+          "scottylabs",
+          "nixpkgs"
+        ],
+        "scottylabs": "scottylabs"
+      }
+    },
+    "rust-overlay": {
+      "inputs": {
+        "nixpkgs": [
+          "scottylabs",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797093872,
+        "narHash": "sha256-qGbmxE1eJOYSeCiJwKjpc6Szh4Fn/G4E13Gd55hGqew=",
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "rev": "4e81a34ecf6f8bb19dd28a404b2682af0ae7f6f3",
+        "type": "github"
+      },
+      "original": {
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "type": "github"
+      }
+    },
+    "scottylabs": {
+      "inputs": {
+        "anti-slop": "anti-slop",
+        "collar": "collar",
+        "crane": "crane",
+        "flake-parts": "flake-parts",
+        "git-hooks": "git-hooks",
+        "importPnpmLock": "importPnpmLock",
+        "mobile-apps": "mobile-apps",
+        "nixpkgs": "nixpkgs",
+        "nixpkgs-sccache": "nixpkgs-sccache",
+        "nixpkgs-tsrs": "nixpkgs-tsrs",
+        "pyproject-build-systems": "pyproject-build-systems",
+        "pyproject-nix": "pyproject-nix",
+        "ricochet": "ricochet",
+        "rust-overlay": "rust-overlay",
+        "treefmt-nix": "treefmt-nix",
+        "uv2nix": "uv2nix"
+      },
+      "locked": {
+        "lastModified": 1797932022,
+        "narHash": "sha256-GoC0+2EilIOdbctng7Q6n1B8YGybMp6Li8fagIuik0o=",
+        "ref": "refs/heads/main",
+        "rev": "8c3061250bbb0cd144b1134a2ee03cbdd3bbdefa",
+        "revCount": 518,
+        "type": "git",
+        "url": "https://git.cmu.dev/ScottyLabs/kennel"
+      },
+      "original": {
+        "type": "git",
+        "url": "https://git.cmu.dev/ScottyLabs/kennel"
+      }
+    },
+    "systems": {
+      "locked": {
+        "lastModified": 1681028828,
+        "narHash": "sha256-Vy1rq5AaRuLzOxct8nz4T6wlgyUR7zLU309k9mBC768=",
+        "owner": "nix-systems",
+        "repo": "default",
+        "rev": "da67096a3b9bf56a91d16901293e51ba5b49a27e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-systems",
+        "repo": "default",
+        "type": "github"
+      }
+    },
+    "treefmt-nix": {
+      "inputs": {
+        "nixpkgs": [
+          "scottylabs",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796678579,
+        "narHash": "sha256-2Q/NnIZQfZPvRPTXRUA0+3CCPJ8MvgqtYmSM3Q+wz0s=",
+        "owner": "numtide",
+        "repo": "treefmt-nix",
+        "rev": "a6b1779a5e91ce6f4533c1dba3317c5f2d71510a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "numtide",
+        "repo": "treefmt-nix",
+        "type": "github"
+      }
+    },
+    "uv2nix": {
+      "inputs": {
+        "nixpkgs": [
+          "scottylabs",
+          "nixpkgs"
+        ],
+        "pyproject-nix": [
+          "scottylabs",
+          "pyproject-nix"
+        ]
+      },
+      "locked": {
+        "lastModified": 1793272761,
+        "narHash": "sha256-3CE1CEwprYlHRlRVkXDkhqec0jjF9Cti7tdk8vVDsCM=",
+        "owner": "pyproject-nix",
+        "repo": "uv2nix",
+        "rev": "c361746c7d630d98b972378290547c8d35542a7a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "pyproject-nix",
+        "repo": "uv2nix",
+        "type": "github"
       }
     }
   },

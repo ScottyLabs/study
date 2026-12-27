@@ -1,53 +1,52 @@
 {
   description = "CMU Study";
-
   nixConfig = {
-    extra-substituters = [ "https://scottylabs.cachix.org" ];
+    extra-substituters = [ "https://cache.scottylabs.org" ];
     extra-trusted-public-keys = [
-      "scottylabs.cachix.org-1:hajjEX5SLi/Y7yYloiXTt2IOr3towcTGRhMh1vu6Tjg="
+      "deploy-01.scottylabs.org-1:TtFRYjsx76lUXkCDvobNkTFZGOeLZFKTzdKX9oyiCcY="
     ];
   };
-
   inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
+    scottylabs.url = "git+https://git.cmu.dev/ScottyLabs/kennel";
+    nixpkgs.follows = "scottylabs/nixpkgs";
+    flake-parts.follows = "scottylabs/flake-parts";
   };
-
   outputs =
-    { nixpkgs, ... }:
-    let
+    inputs@{ flake-parts, ... }:
+    flake-parts.lib.mkFlake { inherit inputs; } {
+      imports = [ inputs.scottylabs.flakeModules.default ];
       systems = [
         "x86_64-linux"
         "aarch64-linux"
+        "aarch64-darwin"
       ];
-      forAllSystems = nixpkgs.lib.genAttrs systems;
-
-      # must track @prisma/engines-version in package-lock.json
-      engineCommit = "34ace0eb2704183d2c05b60b52fba5c43c13f303";
-
-      engineTargets = {
-        x86_64-linux = "debian-openssl-3.0.x";
-        aarch64-linux = "linux-arm64-openssl-3.0.x";
-      };
-
-      engineHashes = {
-        "debian-openssl-3.0.x" = {
-          "libquery_engine.so.node" = "sha256-d+XWz9BbDSz/ZbycF64bA+bvm5pnaF7l5le/KTfRwUQ=";
-          "schema-engine" = "sha256-coTYlofR4KTlbrygv9/NNUlnDp3tuCBUXb66LPAcKF8=";
-        };
-        "linux-arm64-openssl-3.0.x" = {
-          "libquery_engine.so.node" = "sha256-cA/To5do7O6+OuxN1hbpfmJPStD+jV6IiJ3ARjjFjGQ=";
-          "schema-engine" = "sha256-q9cVoz1oz7Ket8jdoSgIl8UIjTZXSOJlrJe1LETLEn8=";
-        };
-      };
-    in
-    {
-      packages = forAllSystems (
-        system:
+      perSystem =
+        {
+          pkgs,
+          lib,
+          system,
+          helpers,
+          ...
+        }:
         let
-          pkgs = nixpkgs.legacyPackages.${system};
-          inherit (pkgs) lib;
-          nodejs = pkgs.nodejs_22;
+          nodejs = pkgs.nodejs_24;
+          engineCommit = "34ace0eb2704183d2c05b60b52fba5c43c13f303";
 
+          engineTargets = {
+            x86_64-linux = "debian-openssl-3.0.x";
+            aarch64-linux = "linux-arm64-openssl-3.0.x";
+          };
+
+          engineHashes = {
+            "debian-openssl-3.0.x" = {
+              "libquery_engine.so.node" = "sha256-d+XWz9BbDSz/ZbycF64bA+bvm5pnaF7l5le/KTfRwUQ=";
+              "schema-engine" = "sha256-coTYlofR4KTlbrygv9/NNUlnDp3tuCBUXb66LPAcKF8=";
+            };
+            "linux-arm64-openssl-3.0.x" = {
+              "libquery_engine.so.node" = "sha256-cA/To5do7O6+OuxN1hbpfmJPStD+jV6IiJ3ARjjFjGQ=";
+              "schema-engine" = "sha256-q9cVoz1oz7Ket8jdoSgIl8UIjTZXSOJlrJe1LETLEn8=";
+            };
+          };
           engineTarget = engineTargets.${system};
 
           fetchEngine =
@@ -104,85 +103,183 @@
             exec ${lib.getExe nodejs} "$1"/share/study/server.js
           '';
 
-          study = pkgs.buildNpmPackage {
-            pname = "study";
-            version = "0.1.0";
+          study =
+            (helpers.buildPnpmPackage {
+              pname = "study";
+              version = "0.1.0";
+              src = lib.fileset.toSource {
+                root = ./.;
+                fileset = lib.fileset.unions [
+                  ./package.json
+                  ./pnpm-lock.yaml
+                  ./pnpm-workspace.yaml
+                  ./next.config.js
+                  ./postcss.config.cjs
+                  ./tailwind.config.ts
+                  ./tsconfig.json
+                  ./prisma
+                  ./public
+                  ./src
+                ];
+              };
+            }).overrideAttrs
+              (old: {
+                nativeBuildInputs = old.nativeBuildInputs ++ [ pkgs.makeWrapper ];
+                buildInputs = old.buildInputs ++ [ pkgs.openssl ];
+                preBuild = old.preBuild + ''
+                  node <<'NODE'
+                  const fs = require('node:fs');
+                  const { createRequire } = require('node:module');
+                  const prismaPackage = require.resolve('prisma/package.json');
+                  const fromPrisma = createRequire(prismaPackage);
+                  const installed = fromPrisma('@prisma/engines-version').enginesVersion;
+                  if (installed !== process.env.STUDYSTARTER_PRISMA_ENGINE_COMMIT) {
+                    throw new Error(`Prisma engine mismatch: ''${installed}`);
+                  }
+                  const expected = new Set([
+                    'prisma', '@prisma/engines', '@prisma/engines-version',
+                    '@prisma/debug', '@prisma/fetch-engine', '@prisma/get-platform',
+                  ]);
+                  const found = new Set();
+                  function visit(packagePath) {
+                    const pkg = JSON.parse(fs.readFileSync(packagePath, 'utf8'));
+                    if (found.has(pkg.name)) return;
+                    if (!expected.has(pkg.name)) throw new Error(`Unpackaged Prisma dependency: ''${pkg.name}`);
+                    found.add(pkg.name);
+                    const resolveFromPackage = createRequire(packagePath);
+                    for (const name of Object.keys(pkg.dependencies || {})) {
+                      visit(resolveFromPackage.resolve(`''${name}/package.json`));
+                    }
+                  }
+                  visit(prismaPackage);
+                  for (const name of expected) {
+                    if (!found.has(name)) throw new Error(`Stale Prisma package list: ''${name}`);
+                  }
+                  NODE
+                  pnpm exec prisma generate
+                '';
+                env = {
+                  STUDYSTARTER_PRISMA_ENGINE_COMMIT = engineCommit;
+                  PRISMA_QUERY_ENGINE_LIBRARY = queryEngineLibrary;
+                  PRISMA_SCHEMA_ENGINE_BINARY = "${prismaEngines}/bin/schema-engine";
 
-            src = lib.fileset.toSource {
-              root = ./.;
-              fileset = lib.fileset.unions [
-                ./package.json
-                ./package-lock.json
-                ./next.config.js
-                ./postcss.config.cjs
-                ./tailwind.config.ts
-                ./tsconfig.json
-                ./prisma
-                ./public
-                ./src
-              ];
-            };
+                  # next build won't work without dummy env variables, unable to find way to fix this....
+                  SERVER_URL = "http://localhost:3000";
+                  BETTER_AUTH_URL = "http://localhost:3000";
+                  OAUTH_RELAY_URL = "http://localhost:3000/api/auth/callback";
+                  KEYCLOAK_URL = "http://localhost:8080";
+                  KEYCLOAK_REALM = "build";
+                  OIDC_CLIENT_ID = "build";
+                  OIDC_CLIENT_SECRET = "build";
+                  PROJECT_ADMIN_GROUP = "build";
+                  ALLOWED_ORIGINS_REGEX = "^$";
+                  DATABASE_URL = "postgresql://localhost:5432/build";
+                  BETTER_AUTH_SECRET = "build";
 
-            npmDepsHash = "sha256-Do0sTGr8Y5JuZa1YZR7mGs7rR4R7dPowNEbJpJkfKjs=";
+                  # We need to find a general way to handle these kind of env vars, prolly hide them behind the backend
+                  NEXT_PUBLIC_POSTHOG_KEY = "phc_IJNs9U2sDlLIoQgfTC5sq2sCSXL4HB0Er9AmGG0Aoqi"; # gitleaks:allow
+                  NEXT_PUBLIC_POSTHOG_HOST = "https://us.i.posthog.com";
+                  NEXT_PUBLIC_CALENDAR_CLIENT_ID = "588552119886-3ro6nh2vgjslui03i19lfo9i6dj8mv2n.apps.googleusercontent.com";
 
-            inherit nodejs;
-            nativeBuildInputs = [ pkgs.makeWrapper ];
+                  NEXT_TELEMETRY_DISABLED = "1";
+                };
 
-            env = {
-              PRISMA_QUERY_ENGINE_LIBRARY = queryEngineLibrary;
-              PRISMA_SCHEMA_ENGINE_BINARY = "${prismaEngines}/bin/schema-engine";
-
-              # next build won't work without dummy env variables, unable to find way to fix this....
-              SERVER_URL = "http://localhost:3000";
-              BETTER_AUTH_URL = "http://localhost:3000";
-              OAUTH_RELAY_URL = "http://localhost:3000/api/auth/callback";
-              KEYCLOAK_URL = "http://localhost:8080";
-              KEYCLOAK_REALM = "build";
-              OIDC_CLIENT_ID = "build";
-              OIDC_CLIENT_SECRET = "build";
-              PROJECT_ADMIN_GROUP = "build";
-              ALLOWED_ORIGINS_REGEX = "^$";
-              DATABASE_URL = "postgresql://localhost:5432/build";
-              BETTER_AUTH_SECRET = "build";
-
-              # We need to find a general way to handle these kind of env vars, prolly hide them behind the backend
-              NEXT_PUBLIC_POSTHOG_KEY = "phc_IJNs9U2sDlLIoQgfTC5sq2sCSXL4HB0Er9AmGG0Aoqi"; # gitleaks:allow
-              NEXT_PUBLIC_POSTHOG_HOST = "https://us.i.posthog.com";
-              NEXT_PUBLIC_CALENDAR_CLIENT_ID = "588552119886-3ro6nh2vgjslui03i19lfo9i6dj8mv2n.apps.googleusercontent.com";
-
-              NEXT_TELEMETRY_DISABLED = "1";
-            };
-
-            installPhase = ''
-              runHook preInstall
-
-              mkdir -p $out/share/study $out/share/migrate/node_modules
-              cp -r .next/standalone/. $out/share/study/
-              cp -r .next/static $out/share/study/.next/static
-              cp -r public $out/share/study/public
-
-              cp -r prisma $out/share/migrate/schema
-              cp -r node_modules/prisma node_modules/@prisma $out/share/migrate/node_modules/
-
-              makeWrapper ${start} $out/bin/study --add-flags $out
-
-              runHook postInstall
-            '';
-
-            meta = {
-              description = "Find and manage CMU study groups";
-              mainProgram = "study";
-              platforms = lib.platforms.linux;
-            };
-          };
+                installPhase = ''
+                  runHook preInstall
+                  mkdir -p "$out/share/study" "$out/share/migrate/node_modules/@prisma"
+                  cp -r .next/standalone/. "$out/share/study/"
+                  cp -r .next/static "$out/share/study/.next/static"
+                  cp -r public "$out/share/study/public"
+                  cp -r prisma "$out/share/migrate/schema"
+                  cp -rL node_modules/prisma "$out/share/migrate/node_modules/prisma"
+                  for pkg in engines engines-version debug fetch-engine get-platform; do
+                    path=$(${lib.getExe nodejs} -e 'const {createRequire} = require("node:module"); const fromPrisma = createRequire(require.resolve("prisma/package.json")); console.log(fromPrisma.resolve(`@prisma/''${process.argv[1]}/package.json`));' "$pkg")
+                    cp -rL "$(dirname "$path")" "$out/share/migrate/node_modules/@prisma/$pkg"
+                  done
+                  while IFS= read -r libdir; do
+                    addAutoPatchelfSearchPath "$libdir"
+                  done < <(find "$out/share/study" -type f -name 'libvips-cpp.so*' -exec dirname {} \; | sort -u)
+                  autoPatchelf "$out/share/study"
+                  makeWrapper ${start} "$out/bin/study" --add-flags "$out"
+                  runHook postInstall
+                '';
+                meta = {
+                  description = "Study";
+                  mainProgram = "study";
+                  platforms = lib.platforms.linux;
+                };
+              });
         in
         {
-          prisma-engines = prismaEngines;
-
-          # hash collision prevention
-          web = study;
-          default = study;
-        }
-      );
+          scottylabs = {
+            project.name = "study";
+            node.enable = true;
+            postgres.enable = true;
+            shell = {
+              exports = lib.mkAfter ''
+                case "''${DATABASE_URL:-}" in
+                  postgresql:///*)
+                    export DATABASE_URL="postgresql://$(id -un)@localhost/''${DATABASE_URL#postgresql:///}"
+                    ;;
+                esac
+              '';
+              scripts = {
+                migration = "exec pnpm exec prisma migrate dev \"$@\"";
+                migrate = "exec pnpm exec prisma migrate deploy \"$@\"";
+                studio = "exec pnpm exec prisma studio \"$@\"";
+              };
+            };
+            ricochet = {
+              enable = true;
+              appUrl = "http://localhost:3000";
+            };
+            hooksCheck.skip = [ "vitest" ];
+            hooksCheck.setup = lib.mkIf (system == "x86_64-linux") (
+              lib.mkAfter ''
+                export PRISMA_QUERY_ENGINE_LIBRARY=${queryEngineLibrary}
+                export PRISMA_SCHEMA_ENGINE_BINARY=${prismaEngines}/bin/schema-engine
+                export APP_URL=http://localhost:3000
+                export KEYCLOAK_URL=http://localhost:8080 KEYCLOAK_REALM=check
+                export OIDC_CLIENT_ID=check OIDC_CLIENT_SECRET=check
+                export OAUTH_RELAY_URL=http://localhost:3000/api/auth/callback
+                export PROJECT_ADMIN_GROUP=check ALLOWED_ORIGINS_REGEX='^$'
+                export BETTER_AUTH_SECRET=check
+                node_modules/.bin/prisma generate
+              ''
+            );
+          };
+          # Temporary until the dedicated lint/format and tsrs cleanup work.
+          pre-commit.settings.hooks = {
+            oxlint.enable = lib.mkForce false;
+            treefmt.enable = lib.mkForce false;
+            tsrs = {
+              name = lib.mkForce "TypeScript (project compiler)";
+              entry = lib.mkForce (
+                toString (
+                  pkgs.writeShellScript "study-typecheck" ''
+                    set -eu
+                    node_modules/.bin/next typegen
+                    exec node_modules/.bin/tsc --noEmit
+                  ''
+                )
+              );
+            };
+            block-ai-slop.excludes = [ "^AGENTS\\.md$" ];
+            vitest.entry = lib.mkForce (
+              toString (
+                pkgs.writeShellScript "study-unit-tests" ''
+                  exec node_modules/.bin/vitest run src test/unit
+                ''
+              )
+            );
+          };
+          packages = lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux { prisma-engines = prismaEngines; };
+          services = lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+            web = {
+              package = study;
+              customDomain = "cmustudy.com";
+            };
+          };
+        };
     };
 }
