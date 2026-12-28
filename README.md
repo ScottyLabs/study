@@ -6,6 +6,9 @@ A Next.js app deployed by [kennel](https://git.cmu.dev/ScottyLabs/kennel).
 
 ## One-time setup
 
+The project requires Node.js 22.13 or newer. The devenv shell provides Node 22;
+outside that shell, `nvm use` selects Node 22 from `.nvmrc` if you use nvm.
+
 Install [devenv](https://devenv.sh/getting-started/) and its shell hooks (stop before devenv init), then
 sign in to OpenBao so secretspec can resolve this project's secrets:
 
