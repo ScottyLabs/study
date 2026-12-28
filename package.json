@@ -33,7 +33,7 @@
     "geist": "^1.10.0",
     "google-auth-library": "^10.3.0",
     "googleapis": "^160.0.0",
-    "hono": "^4.12.33",
+    "hono": "^5.0.6",
     "ldapts": "^8.2.0",
     "lucide-react": "^0.475.0",
     "next": "^16.5.3",

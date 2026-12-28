@@ -27,6 +27,38 @@ production data safeguards before merging the Kennel migration.
 
 ## Goals and decisions already made
 
+- December 28: upgrade Hono directly to version 5 in a focused PR based on
+  current `origin/main`, before returning to the Kennel/pnpm migration. Preserve
+  API behavior, add Calendar authentication and origin regression tests, and
+  verify the lockfile, unit and integration tests, typecheck, build, and actual
+  Forgejo checks. Check local application behavior as access permits. The lead
+  chose Node 22.13 or newer (the existing jsdom test dependency requires it)
+  and Node 22 in `.nvmrc`, matching the existing CI and devenv major. After
+  this PR merges, integrate it into the Kennel branch and regenerate and verify
+  its pnpm lock and Nix hash.
+  Other dependency scanner findings are separate and will not all be resolved
+  by this PR.
+
+  Local verification on the Hono branch: a clean `npm ci` and Prisma generate
+  succeeded under Node 22; TypeScript and Next route type generation passed;
+  the unit suite passed 154 tests, and the integration suite passed seven tests
+  using a disposable PostgreSQL database after all eight migrations. A
+  production build succeeded with placeholder configuration, and its standalone
+  server returned 200 for the homepage and health routes and 401 for an
+  unauthenticated Calendar status request. OSV Scanner 2.7.0 reported 159
+  package/advisory matches in the original npm lockfile and 144 after the Hono
+  update: the 15 removed matches were all Hono, with no new matches. Lint reports
+  the same 22 errors and 10 warnings as main; cleanup remains deferred to its
+  own workstream. The new Nix npm hash was generated with `prefetch-npm-deps`;
+  the same tool reproduced main's previous hash from its original lockfile.
+  The x86-64 Linux Nix package and npm dependency hash also built successfully
+  in the existing official Nix container under emulation. Nix's sandbox and
+  syscall filter were disabled for that container build; this does not replace
+  the real Forgejo runner checks or a packaged-runtime test. The Next build
+  logged a Prisma OpenSSL detection warning despite succeeding; verify the
+  packaged runtime and engine configuration before relying on deployment. Real
+  login, group actions, and Calendar flows have not been verified by the placeholder-
+  configuration smoke test.
 - December 22: make Next.js 16 the first focused PR, before Kennel migration.
   Keep npm and the existing development and CI setup; migrate only what Next 16
   requires. Verify tests, Forgejo CI and local app behavior before merging.
