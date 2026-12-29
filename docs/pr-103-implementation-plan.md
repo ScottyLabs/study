@@ -27,6 +27,29 @@ production data safeguards before merging the Kennel migration.
 
 ## Goals and decisions already made
 
+- December 28: after the Hono and Railway PRs, the lead selected a separate
+  focused Axios security update before returning to the Kennel migration.
+  Keep npm and current CI on this branch, update the Nix npm dependency hash,
+  assess the actual lockfile and advisory changes, and verify course-list
+  behavior and the full available checks. Other dependency updates remain
+  separate decisions. After this PR merges, bring it into the Kennel branch
+  and regenerate its pnpm lock before repeating the shared checks.
+
+  Implementation on `upgrade-axios-security`: Axios 1.23.0, its npm lockfile,
+  and the corresponding Nix npm dependency hash are updated. A regression
+  test exercises the installed Axios response handling for the course catalog.
+  Clean npm installation and Prisma generation, 155 unit tests, seven integration
+  tests with all eight database migrations, route type generation, TypeScript,
+  and a production build passed with Node 22. A standalone smoke test returned
+  200 for the homepage and health endpoint, and 401 for an unauthenticated
+  Calendar status request. The npm OSV scan fell from 144 to 106 package/advisory
+  matches (35 Axios, two form-data, and one follow-redirects removed; no new
+  matches). The x86-64 Linux Nix package built successfully under Docker
+  emulation with Nix sandboxing and syscall filtering disabled; this confirms
+  the package build and hash, not the deployed runtime. Remaining advisories
+  require their own review and decisions. Real login, course loading, and
+  Forgejo checks remain to be verified.
+
 - December 28: upgrade Hono directly to version 5 in a focused PR based on
   current `origin/main`, before returning to the Kennel/pnpm migration. Preserve
   API behavior, add Calendar authentication and origin regression tests, and
@@ -59,6 +82,7 @@ production data safeguards before merging the Kennel migration.
   packaged runtime and engine configuration before relying on deployment. Real
   login, group actions, and Calendar flows have not been verified by the placeholder-
   configuration smoke test.
+
 - December 22: make Next.js 16 the first focused PR, before Kennel migration.
   Keep npm and the existing development and CI setup; migrate only what Next 16
   requires. Verify tests, Forgejo CI and local app behavior before merging.
@@ -66,33 +90,43 @@ production data safeguards before merging the Kennel migration.
   merging this upgrade alone does not remediate the running production service.
   Afterward, decide whether other dependency upgrades (including Zod) deserve
   independent PRs before migrating Kennel.
+
 - December 23: implement a focused Zod upgrade PR after the Next branch and
   before the Kennel migration. Remove `@t3-oss/env-nextjs` if investigation
   confirms it is unused. Defer Axios and Prisma updates to the later full
   package audit and its focused PRs. Keep the Better Auth investigation in its
   existing workstream, including the lead's decision whether to update or
   replace it; do not silently choose either outcome.
+
 - No platform team assistance is available during this two-week window. Treat
   platform-owner confirmations, production artifact inspection requiring their
   access, and any related mitigations as deferred; do not claim they occurred.
+
 - Restore reliable Kennel preview and production deployments and establish a
   maintainable platform and contributor workflow for the team.
+
 - Keep the project-owned Forgejo unit and integration workflow as the CI gate
   for now (choice A). The CI repair is merged in PR #111.
+
 - Railway is no longer used by this project. Verify the old workflow's actual
   use, then prepare its removal separately from the Kennel migration.
+
 - Retain the Better Auth and Keycloak architecture during platform work.
   Triage applicable advisories promptly; any library update or architecture
   replacement requires its own lead-reviewed decision.
+
 - December 24: keep Prisma as Study's database toolkit. Preserve its existing
   schema, data access and migration behavior through the Kennel/pnpm work;
   evaluate a Prisma version update during the later package audit rather than
   silently changing versions as part of the platform migration.
+
 - December 24: preserve Study's current public configuration in the combined
   Kennel/pnpm PR, then prepare a separate PR immediately afterward to adopt
   Kennel's public configuration where appropriate; see workstream 3A.
+
 - Record #103's other modernization and refactoring changes for later review;
   if needed, each receives its own human-guided PR.
+
 - Obtain the project lead's decisions on design alternatives before implementing
   them. The recommendations below are proposals, not choices on the lead's behalf.
 
