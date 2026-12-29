@@ -2,6 +2,7 @@ import Select, { type MultiValue, type StylesConfig } from "react-select";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { CalendarDays, Search } from "lucide-react";
+import { useId } from "react";
 import type { DateFilterRange } from "~/types";
 
 type FilterOption = { value: string; label: string };
@@ -111,6 +112,7 @@ function TopFilterBar({
   searchQuery,
   setSearchQuery,
 }: TopFilterBarProps) {
+  const courseSelectId = useId();
   return (
     <div className="top-bar">
       <div className="filter-bar">
@@ -127,6 +129,7 @@ function TopFilterBar({
           </label>
 
           <Select
+            instanceId={courseSelectId}
             isMulti
             options={courseOptions}
             value={selectedCourses}
