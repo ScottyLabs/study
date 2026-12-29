@@ -1235,7 +1235,14 @@ diff.
 
 ## Workstream 8: authentication follow-up
 
-**Status: separate investigation/PR; no replacement is approved.** Better Auth,
+**Status, December 29: investigation in progress on `investigate-better-auth`,
+branched from `origin/main` at `e93531b`; no update or replacement is approved.**
+The Kennel work remains committed separately on `research-kennel-migration` at
+`ac2e323`. See [the authentication investigation](better-auth-investigation.md)
+for current advisory results, tested update candidates, replacement options,
+unresolved questions, and the proposed verification before implementation.
+
+Better Auth,
 Keycloak, session tables, and behavior remain in place during the Next, Zod,
 and Kennel work. This workstream investigates the package and relevant
 advisories, then presents the lead with evidence and options to keep/update or
