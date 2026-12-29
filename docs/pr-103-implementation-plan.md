@@ -10,6 +10,28 @@ as PR #111; future branch names remain proposals.
 
 ## Goals and decisions already made
 
+- December 28: after the Hono and Railway PRs, the lead selected a separate
+  focused Axios security update before returning to the Kennel migration.
+  Keep npm and current CI on this branch, update the Nix npm dependency hash,
+  assess the actual lockfile and advisory changes, and verify course-list
+  behavior and the full available checks. Other dependency updates remain
+  separate decisions. After this PR merges, bring it into the Kennel branch
+  and regenerate its pnpm lock before repeating the shared checks.
+
+  Implementation on `upgrade-axios-security`: Axios 1.23.0, its npm lockfile,
+  and the corresponding Nix npm dependency hash are updated. A regression
+  test exercises the installed Axios response handling for the course catalog.
+  Clean npm installation and Prisma generation, 155 unit tests, seven integration
+  tests with all eight database migrations, route type generation, TypeScript,
+  and a production build passed with Node 22. A standalone smoke test returned
+  200 for the homepage and health endpoint, and 401 for an unauthenticated
+  Calendar status request. The npm OSV scan fell from 144 to 106 package/advisory
+  matches (35 Axios, two form-data, and one follow-redirects removed; no new
+  matches). The x86-64 Linux Nix package built successfully under Docker
+  emulation with Nix sandboxing and syscall filtering disabled; this confirms
+  the package build and hash, not the deployed runtime. Remaining advisories
+  require their own review and decisions. Real login, course loading, and
+  Forgejo checks remain to be verified.
 - December 28: upgrade Hono directly to version 5 in a focused PR based on
   current `origin/main`, before returning to the Kennel/pnpm migration. Preserve
   API behavior, add Calendar authentication and origin regression tests, and
