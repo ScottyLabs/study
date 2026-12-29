@@ -10,6 +10,36 @@ as PR #111; future branch names remain proposals.
 
 ## Goals and decisions already made
 
+- December 28: the lead approved a focused `posthog-js` browser dependency
+  update from the current npm-based main before returning to Kennel. Keep
+  `posthog-node` and the analytics architecture unchanged. Review lockfile
+  effects and release notes, test provider/event integration and existing
+  application behavior, rerun security scans, tests, typechecking and build,
+  and verify real analytics and Forgejo CI when available. After merge, bring
+  the result into the Kennel branch and refresh its pnpm lock and checks.
+
+  On `upgrade-posthog-browser`, the npm lock resolves `posthog-js` 1.467.14
+  from the `^1.467.13` range; `posthog-node` remains 5.21.1. The earlier
+  pnpm prototype selected 1.467.13 under its release-age policy, so repeat
+  pnpm resolution and verification after this PR merges rather than assume
+  the same version. PostHog's [JavaScript SDK documentation](https://posthog.com/docs/libraries/js)
+  explains that Study's existing dated `defaults` value selects a configuration
+  snapshot; it is unchanged by this PR, although other SDK behavior can change.
+  A clean npm install, 157 unit tests, seven integration tests with eight
+  migrations, route type generation, TypeScript and a production build passed.
+  Provider tests use the real React provider and consumer but stub the SDK's
+  initialization and capture methods; they do not demonstrate event delivery.
+  A standalone server returned 200 for the homepage and health endpoint and
+  401 for an unauthenticated Calendar status request. The x86-64 Linux Nix
+  package built under Docker emulation with Nix sandboxing and syscall
+  filtering disabled; this does not verify the deployed runtime. The npm OSV scan fell
+  from 106 to 78 matches (23 DOMPurify, three protobufjs and two OpenTelemetry
+  removed, none added). Semgrep auto on this main-based branch still reports
+  the two known main findings in the feed test and Calendar security code and
+  a partial privacy-page parse; the fixes are in the in-progress Kennel work.
+  Real signed-in flows, analytics delivery and Forgejo CI still need verification
+  before merge.
+
 - December 28: after the Hono and Railway PRs, the lead selected a separate
   focused Axios security update before returning to the Kennel migration.
   Keep npm and current CI on this branch, update the Nix npm dependency hash,
