@@ -10,6 +10,27 @@ as PR #111; future branch names remain proposals.
 
 ## Goals and decisions already made
 
+- December 29: the lead approved a focused refresh of the indirect Undici and
+  parse5 dependencies from current npm-based main. Review the full lockfile
+  delta and Node compatibility; verify a clean install, tests, typechecking,
+  build, security scan, Nix package and Forgejo CI. After it merges, integrate
+  it into Kennel and refresh and verify pnpm under the existing release-age
+  policy. Better Auth remains a separate investigation.
+
+  On `refresh-undici-parse5-security`, only three resolved npm packages
+  changed: Undici 7.29.1 to 7.30.5, parse5 8.0.1 to 8.1.1, and entities
+  8.1.0 to 9.0.0. The npm OSV scan of the exact lock fell from 40 to 31
+  matches (39 to 30 distinct IDs), with no new matches. A clean npm install,
+  157 unit tests, seven integration tests with all eight migrations, route
+  type generation, TypeScript, the production build, and standalone homepage,
+  health and unauthenticated Calendar smoke checks passed. A separate pnpm
+  prototype also fell from 40 to 31, but inherited three unapproved PostHog
+  release-age exceptions in its disposable research copy. The x86-64 Linux
+  Nix package built under Docker emulation with Nix sandboxing and syscall
+  filtering disabled; the previously observed Prisma OpenSSL-detection warning
+  persisted. This does not establish deployed runtime behavior. Forgejo CI and
+  real signed-in flows remain to be checked.
+
 - December 28: after merging the indirect security refresh, the lead approved
   a separate Vite/Vitest security update from main. Review compatible versions
   and actual lockfile effects, avoid unrelated dependency upgrades, and verify
