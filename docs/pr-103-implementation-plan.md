@@ -564,8 +564,8 @@ and #103's head is `3af69ee`. Recheck both before creating a branch.
 1. Present the full-repository npm and pnpm results, Kennel options, and
    security findings to the lead. After designs are chosen, implement and
    verify them in focused branches or a reviewed stack.
-1. Afterwards, prepare a separate Railway workflow cleanup after checking its
-   remaining consumers and branch-protection consequences.
+1. Review the separate Railway workflow cleanup and verify its PR statuses and
+   any accessible branch-protection settings before merging.
 1. Revisit package-build separation, authentication, and other modernization
    only when platform evidence or a separate project need makes them relevant.
 
@@ -995,25 +995,30 @@ failure and proposed fix are understood.
 
 ## Workstream 4: remove the obsolete Railway workflow
 
-**Status:** deferred until after the higher-priority Kennel work. Railway
-retirement is confirmed by the lead; final consumer checks remain. Proposed
-separate branch: `remove-railway-workflow`.
+**Status, December 28:** the lead confirmed Railway is retired and requested
+the separate `remove-railway-workflow` branch now. The old workflow has been
+removed on this branch. Current Forgejo runs 228, 230, 231 and 232 used
+`.forgejo/workflows/test.yml` and succeeded; run 232 reports both unit and
+integration jobs successful. [Forgejo's documented discovery](https://forgejo.org/docs/latest/user/actions/overview/)
+uses `.github` only if `.forgejo/workflows` is absent. Main and all five open PR heads have
+`.forgejo/workflows`; the old file exists on four of those PR heads, but does
+not take precedence there. The current `dev` and `stage` branches have neither
+workflow directory. Removing the file on main does not rewrite other branches.
 
-1. Recheck the full tracked `.github` inventory on the latest base and inspect
-   the historical Forgejo run and workflow triggers. Determine whether any
-   currently used branch still carries and runs this workflow.
-1. Check whether the original GitHub repository/mirror is still active and
-   whether its Actions, external integrations, or required status rules rely on
-   the file. Check Forgejo required status settings as well. If access is
-   unavailable, record exactly what remains unknown and ask the lead/owner.
-1. Once the consumer check is resolved, remove only
-   `.github/workflows/test-and-deploy.yml` and any now-empty tracked structure;
-   do not remove `.forgejo`. Update documentation only where it still instructs
-   use of Railway. Do not delete remote Railway resources or secrets as part of
-   this PR.
-1. Inspect the diff and confirm `.forgejo/workflows/test.yml` remains unchanged.
-   Verify its PR jobs appear and run on the cleanup PR, and perform an
-   appropriate preview check once the Kennel path is restored.
+The [public GitHub repository](https://github.com/ScottyLabs/study) identifies itself as a read-only mirror. Its
+Actions API reported zero workflow runs, although its workflow endpoint still
+listed the Railway file as active. Unauthenticated requests for Forgejo and
+GitHub branch-protection settings returned HTTP 401, so required status rules
+and private external integrations remain unverified. Check the cleanup PR's
+actual Forgejo statuses and any accessible repository settings before merging;
+do not claim those unknown settings were verified.
+
+1. Verify the cleanup PR runs the existing Forgejo unit and integration jobs.
+   Inspect required-status settings and any private integrations if access is
+   available; record the remaining unknowns if not.
+1. Keep `.forgejo` and remote Railway resources and secrets in place. Confirm
+   this cleanup has no active consumers before merging.
+1. Perform an appropriate preview check once the Kennel path is restored.
 
 **Acceptance:** consumer checks and any remaining limitations are documented;
 the obsolete file is gone; current PR tests still run; no deployment resources
@@ -1079,7 +1084,7 @@ lead-approved plan and tests. Do not preselect an architecture in the Zod PR.
 | --- | --- | --- |
 | CI authority | Project-owned Forgejo tests retained; PR #111 merged and both jobs passed. | Verify failure propagation on Forgejo and required statuses separately. |
 | Kennel compatibility | Production is healthy at the old commit; `a9c72c0` is pending. Missing manifest is a strong source-supported explanation. | Confirm deployed platform revision and choose a minimal implementation and rollout. |
-| Railway workflow | Railway retired; cleanup deferred until after Kennel. | Check GitHub/mirror and branch settings, then cleanup PR. |
+| Railway workflow | Railway retired; removal prepared on a separate branch. | Verify cleanup PR statuses and accessible branch settings before merge. |
 | Development environment and systems | Pending. | Lead chooses after supported options and team needs are established. |
 | Platform pin and Prisma/package approach | Pending; an existing npm package evaluated successfully in a prototype manifest. | Lead chooses pin strategy; build and test on Linux. |
 | Shared Kennel CI | Reopened: current conventions require a workflow file and documentation describes governance-required statuses. | Confirm policy and choose an approach that preserves project-owned tests. |
