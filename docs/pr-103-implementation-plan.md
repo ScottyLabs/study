@@ -27,6 +27,29 @@ production data safeguards before merging the Kennel migration.
 
 ## Goals and decisions already made
 
+- December 29: the lead chose one compatible non-authentication lockfile
+  refresh, followed by separate investigation of the remaining glob and
+  minimatch advisories. Keep Better Auth and its dependencies `defu` and
+  `kysely` in their separate investigation; do not force major versions or
+  add overrides without a further decision. Verify the lockfile changes,
+  tests, typechecking, production build, Nix package and actual Forgejo CI.
+  Integrate the eventual PR into Kennel and refresh and verify pnpm under the
+  already chosen release-age policy.
+
+  On `refresh-remaining-security-lock`, the npm lock is identical to the
+  tested research lock: OSV fell from 31 to 19 package/advisory matches,
+  with no new advisory IDs. Fourteen Better Auth matches, two auth dependency
+  matches, one glob and two minimatch matches remain. No direct dependency,
+  Better Auth package, forced override, or application code changed. Clean npm
+  install, 157 unit tests, seven integration tests with all eight migrations,
+  Next type generation, TypeScript, production build and standalone homepage,
+  health, and unauthenticated Calendar smoke checks passed. The x86-64 Linux
+  Nix package built under Docker emulation with Nix sandboxing and syscall
+  filtering disabled; the existing Prisma OpenSSL-detection warning persisted.
+  Forgejo CI, deployed runtime and signed-in behavior remain to be verified.
+  After merging, investigate the three remaining glob/minimatch matches
+  separately.
+
 - December 29: the lead approved a focused refresh of the indirect Undici and
   parse5 dependencies from current npm-based main. Review the full lockfile
   delta and Node compatibility; verify a clean install, tests, typechecking,
