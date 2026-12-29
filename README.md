@@ -40,6 +40,20 @@ Run the app in the same devenv shell:
 npm run dev
 ```
 
+If the CMU directory is unreachable from your computer, you can skip the
+student directory check for a local development session:
+
+```bash
+LOCAL_SKIP_DIRECTORY_CHECK=true npm run dev
+```
+
+This still requires a valid sign-in and an existing user with an Andrew ID.
+It bypasses the eligibility check without changing stored eligibility. The
+option only takes effect in development mode when `APP_URL` points to
+`localhost`, `127.0.0.1`, or `::1`; it does not take effect for production
+builds or deployments. Omit it to use the normal directory check. When using
+the bypass, do not expose your development server to untrusted users.
+
 Keep `devenv up` running in its own terminal.
 
 ## Tests

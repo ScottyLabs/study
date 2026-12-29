@@ -10,6 +10,10 @@ const envSchema = z.object({
     .enum(["true", "false", "1", "0"])
     .optional()
     .transform((value) => value === "true" || value === "1"),
+  LOCAL_SKIP_DIRECTORY_CHECK: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
   SERVER_URL: z.string().url(),
   SERVER_PORT: z.coerce.number().default(80),
 

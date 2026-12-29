@@ -10,6 +10,15 @@ as PR #111; future branch names remain proposals.
 
 ## Goals and decisions already made
 
+- December 29: investigate a separate local-development directory-check opt-in
+  on `local-directory-development`, based on `origin/main`. A real CMU
+  directory connection times out on the lead's computer after sign-in. The
+  opt-in retains sign-in, only applies to loopback development, and does not
+  store a bypass result; production eligibility remains enabled. Verify the
+  real signed-in local flow before merging, then bring the focused change into
+  other active branches as appropriate. The separate Better Auth investigation
+  remains on `investigate-better-auth`.
+
 - December 29: the lead chose one compatible non-authentication lockfile
   refresh, followed by separate investigation of the remaining glob and
   minimatch advisories. Keep Better Auth and its dependencies `defu` and
@@ -155,6 +164,7 @@ as PR #111; future branch names remain proposals.
   the package build and hash, not the deployed runtime. Remaining advisories
   require their own review and decisions. Real login, course loading, and
   Forgejo checks remain to be verified.
+
 - December 28: upgrade Hono directly to version 5 in a focused PR based on
   current `origin/main`, before returning to the Kennel/pnpm migration. Preserve
   API behavior, add Calendar authentication and origin regression tests, and
@@ -187,6 +197,7 @@ as PR #111; future branch names remain proposals.
   packaged runtime and engine configuration before relying on deployment. Real
   login, group actions, and Calendar flows have not been verified by the placeholder-
   configuration smoke test.
+
 - December 22: make Next.js 16 the first focused PR, before Kennel migration.
   Keep npm and the existing development and CI setup; migrate only what Next 16
   requires. Verify tests, Forgejo CI and local app behavior before merging.
@@ -194,26 +205,34 @@ as PR #111; future branch names remain proposals.
   merging this upgrade alone does not remediate the running production service.
   Afterward, decide whether other dependency upgrades (including Zod) deserve
   independent PRs before migrating Kennel.
+
 - December 23: implement a focused Zod upgrade PR after the Next branch and
   before the Kennel migration. Remove `@t3-oss/env-nextjs` if investigation
   confirms it is unused. Defer Axios and Prisma updates to the later full
   package audit and its focused PRs. Keep the Better Auth investigation in its
   existing workstream, including the lead's decision whether to update or
   replace it; do not silently choose either outcome.
+
 - No platform team assistance is available during this two-week window. Treat
   platform-owner confirmations, production artifact inspection requiring their
   access, and any related mitigations as deferred; do not claim they occurred.
+
 - Restore reliable Kennel preview and production deployments and establish a
   maintainable platform and contributor workflow for the team.
+
 - Keep the project-owned Forgejo unit and integration workflow as the CI gate
   for now (choice A). The CI repair is merged in PR #111.
+
 - Railway is no longer used by this project. Verify the old workflow's actual
   use, then prepare its removal separately from the Kennel migration.
+
 - Retain the Better Auth and Keycloak architecture during platform work.
   Triage applicable advisories promptly; any library update or architecture
   replacement requires its own lead-reviewed decision.
+
 - Record #103's other modernization and refactoring changes for later review;
   if needed, each receives its own human-guided PR.
+
 - Obtain the project lead's decisions on design alternatives before implementing
   them. The recommendations below are proposals, not choices on the lead's behalf.
 

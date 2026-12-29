@@ -2,6 +2,7 @@ import "server-only";
 
 import type { DirectoryEligibility } from "@prisma/client";
 
+import { env } from "~/env";
 import { db } from "~/server/db";
 import { checkDirectoryEligibility } from "~/server/eligibility/directory";
 
@@ -33,6 +34,15 @@ export async function getUserEligibility(
   });
 
   if (!user) return "UNAVAILABLE";
+
+  // An explicit local-development opt-in must never change cached eligibility.
+  if (
+    env.LOCAL_SKIP_DIRECTORY_CHECK &&
+    env.NODE_ENV === "development" &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(new URL(env.SERVER_URL).hostname)
+  ) {
+    return "ELIGIBLE";
+  }
 
   const now = new Date();
   if (
