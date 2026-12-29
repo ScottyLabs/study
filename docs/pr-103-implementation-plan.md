@@ -10,6 +10,28 @@ as PR #111; future branch names remain proposals.
 
 ## Goals and decisions already made
 
+- December 28: the lead approved a focused refresh of indirect `brace-expansion`,
+  `minimatch`, `cross-spawn`, and `qs` dependencies from the current npm-based
+  main. Keep the Better Auth investigation and Vite/Vitest work separate.
+  Review the full lockfile delta, update the Nix dependency hash, scan for
+  advisories, and verify clean installation, tests, build, packaged Linux and
+  Forgejo CI. After merge, bring the update into the Kennel branch, refresh
+  its pnpm lock under the existing policy, and repeat the shared checks.
+
+  On `refresh-security-transitives`, an npm 10 lockfile-only refresh moved
+  `brace-expansion` 2.0.1 to 2.1.8, `minimatch` 9.0.5 to 9.0.9,
+  `cross-spawn` 7.0.6 to 7.1.2, and `qs` 6.15.0 to 6.17.2, with related
+  transitive changes. The scan of this exact lock fell from 78 to 50
+  package/advisory matches and from 67 to 49 distinct IDs; no new advisory
+  IDs appeared. Two existing minimatch advisories remain on its newer version.
+  Clean install, 157 unit tests, seven integration tests with all eight
+  migrations, Next type generation, TypeScript and production build passed.
+  Standalone smoke tests returned 200 for the homepage and health endpoint,
+  and 401 for unauthenticated Calendar status. Real signed-in flows and
+  Forgejo CI still need verification. The x86-64 Linux Nix package built in
+  Docker emulation with Nix sandboxing and syscall filtering disabled; this
+  confirms the package build and hash, not the deployed runtime.
+
 - December 28: the lead approved a focused `posthog-js` browser dependency
   update from the current npm-based main before returning to Kennel. Keep
   `posthog-node` and the analytics architecture unchanged. Review lockfile
