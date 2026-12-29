@@ -123,7 +123,7 @@
               ];
             };
 
-            npmDepsHash = "sha256-eXTuh3eOW0jOVjhYQjJbdHNadN11SqtubILw9SuIJ0M=";
+            npmDepsHash = "sha256-NR16d7aEi3hYbvTo7mBb4yT3S9MWLf9am1DSWfbfQxA=";
 
             inherit nodejs;
             nativeBuildInputs = [ pkgs.makeWrapper ];

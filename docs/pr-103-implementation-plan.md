@@ -10,6 +10,33 @@ as PR #111; future branch names remain proposals.
 
 ## Goals and decisions already made
 
+- December 28: after merging the indirect security refresh, the lead approved
+  a separate Vite/Vitest security update from main. Review compatible versions
+  and actual lockfile effects, avoid unrelated dependency upgrades, and verify
+  installation, tests, typecheck, build, Nix packaging, scanner results and
+  Forgejo CI. Bring the merged result into Kennel and refresh its pnpm lock
+  under the existing release-age policy; Better Auth remains a separate
+  investigation.
+
+  On `upgrade-vite-vitest-security`, the direct Vitest minimum is 4.1.12 and
+  the npm lock resolves Vite 8.4.6. The lock includes the corresponding
+  Rolldown and other compatible dependencies; no application code changed.
+  The lock was resolved using npm 11 after npm 10's resolver failed in the
+  research prototype; a clean npm 10 install under Node 22 passed, and the
+  project package-manager declaration did not change. OSV Scanner reported
+  50 to 40 npm package/advisory matches, removing seven Vite, two Vitest
+  mocker and one source-map-js match, with no new matches. All 157 unit and
+  seven integration tests, route type generation, TypeScript, the production
+  build and standalone homepage/health/unauthenticated Calendar smoke tests
+  passed. A disposable combined pnpm prototype went from 49 to 40 matches;
+  it inherited three temporary PostHog release-age exceptions used only for
+  research. The actual Kennel lock still needs a policy-compliant refresh
+  after PostHog ages, followed by testing and scanning. The x86-64 Linux Nix
+  package built under Docker emulation with Nix sandboxing and syscall
+  filtering disabled; the existing Prisma OpenSSL-detection warning persisted.
+  This does not verify the deployed runtime. Forgejo CI and real signed-in
+  behavior remain to be verified.
+
 - December 28: the lead approved a focused refresh of indirect `brace-expansion`,
   `minimatch`, `cross-spawn`, and `qs` dependencies from the current npm-based
   main. Keep the Better Auth investigation and Vite/Vitest work separate.
