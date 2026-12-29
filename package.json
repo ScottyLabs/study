@@ -37,7 +37,7 @@
     "ldapts": "^8.2.0",
     "lucide-react": "^0.475.0",
     "next": "^16.5.3",
-    "posthog-js": "^1.328.0",
+    "posthog-js": "^1.467.14",
     "posthog-node": "^5.21.1",
     "react": "^19.2.0",
     "react-datepicker": "^8.10.0",
