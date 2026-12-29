@@ -25,6 +25,118 @@ branch is still an unfinished checkpoint: finish the cache, development setup,
 and verification before treating its PR as ready. Confirm preview behavior and
 production data safeguards before merging the Kennel migration.
 
+**Latest direction:** the lead reports that the Next 16 and Zod PRs merged
+without additional changes and local `main` was pulled. On this checkout,
+`main` points at `9f381f3` and is an ancestor of the Kennel checkpoint, so no
+rebase is needed. Continue in order: implement and test a writable Next cache,
+complete developer setup, verify pnpm and the Nix package, then run available
+Forgejo and nixbot checks. Keep production identity, backups and preview gates.
+The lead selected a 256 MB limit for the optimized-image cache; set Next's
+`images.maximumDiskCacheSize` to 256,000,000 bytes. This bounds image-cache data,
+not all other Next caches or total runtime disk use. A disposable macOS
+standalone build served a test image twice from a writable temporary tree made
+with symlinks to package files; the second response reported a cache hit. It did
+not exercise Linux or systemd. Implement an isolated runtime directory per
+process, preserve compiled artifacts as symlinks, copy the standalone entry
+script so Next uses the writable runtime location, forward termination, and
+remove the temporary tree on exit. Supply coreutils and findutils via the
+package wrapper's PATH instead of relying on the host. Start `.next/cache` empty rather than symlinking packaged cache entries, and
+copy any packaged `server/route-cache` seeds as writable files so later writes
+cannot follow a symlink into the Nix store. Test both behaviors and preserve the
+package originals. Test real image responses and cleanup; check
+other Next cache writes and build-seed behavior. The runtime layout is ephemeral
+and not shared between processes; other caches are not bounded by the image
+limit. Continue by documenting the Kennel Nix/Pitchfork/pnpm
+workflow and the opt-in local PostgreSQL transfer, preserving the old devenv
+files until the replacement is actually verified. The initial `scripts/run-packaged-server.sh` implementation and flake
+wrapper now create an ephemeral writable symlink tree and remove it on exit.
+On macOS with dummy values and the pre-existing standalone prototype (before
+the new 256 MB configuration), the script returned health 200, an image 200
+with cache MISS followed by 200 HIT, and removed the runtime directory after
+interrupt. This was not a Nix build, Linux test, read-only-store test, or test of
+the 256 MB eviction limit. Three unit tests pass for the runtime tree with read-only source directories,
+immutable package file access, fresh runtime cache, copied route-cache seed
+writes, exit status, signal forwarding and cleanup. The seed tests check that
+package originals remain unchanged. Other cache writes and Next's full seed
+promotion behavior still need targeted testing. The `cp -rs` startup cost and signal handling must be
+validated on Linux and systemd.
+
+**Earlier development-shell attempt:** an isolated macOS `nix develop`
+attempt could not use `https://cache.scottylabs.org`: the Nix daemon reported
+that the substituter and signing-key setting were not trusted for this user.
+The first attempt also hit a source-fetch connection reset; a retry compiled
+multiple platform tools locally and was stopped to avoid sustained resource
+use. The shell and Pitchfork services have therefore not been verified. The
+[ScottyLabs local-development guide](https://docs.kennel.scottylabs.org/guides/local-development/)
+says to configure the cache and key in the system Nix daemon and restart it;
+the lead has since made that change and the retry entered the shell successfully.
+Accepting the project's flake config alone did not configure the daemon.
+A synthetic PostgreSQL 18
+to 19 backup and restore succeeded with disposable clusters. The new README
+workflow and local-data instructions are drafted but real shell entry,
+Pitchfork, OpenBao, and old project-data migration remain unverified.
+
+**December 28 cache setup:** the lead added the ScottyLabs cache settings to
+this Mac's Nix daemon and restarted it. `nix config show substituters` and
+`nix config show trusted-public-keys` now list the expected cache and signing
+key. Retry the isolated shell and services. Document the following one-time
+configuration for developers whose Nix/Lix daemon does not already have it:
+
+```text
+extra-substituters = https://cache.scottylabs.org
+extra-trusted-public-keys = deploy-01.scottylabs.org-1:TtFRYjsx76lUXkCDvobNkTFZGOeLZFKTzdKX9oyiCcY=
+```
+
+Add or merge these settings in `/etc/nix/nix.conf` without removing existing
+values, then restart the daemon: macOS `sudo launchctl kickstart -k
+system/org.nixos.nix-daemon`; Linux/WSL2 `sudo systemctl restart nix-daemon`
+where systemd is used. Follow the platform guide for other installations and
+check both settings with `nix config show`. They are machine setup, not commands
+to repeat every shell session. Update README and the development guide to cover
+all changes to setup, services, secrets, tests, hooks and local-data transfer;
+validate commands before presenting them as proven.
+
+**December 28 development-shell results:** after the lead configured the cache,
+an isolated `nix develop` entered successfully, fetched from ScottyLabs,
+installed frozen-compatible dependencies without changing the lockfile, and
+provided Node 24.22.3, pnpm 12.9.0, Pitchfork, and the migration command. The
+configured hooks contain the expected project TypeScript checker and local unit
+hook; the temporary lint/format hooks are absent and `AGENTS.md` is excluded
+from the punctuation hook. With dummy secrets, Pitchfork's PostgreSQL setup,
+all eight migrations, Next type generation, and TypeScript passed; isolated
+services were stopped afterward. A full `pitchfork start --local` could not
+start its Ricochet instance because an existing user-owned Ricochet already
+listened on fixed port 8090. The existing service was not stopped. The real
+OpenBao login, new Ricochet instance, real app sign-in, Linux package build,
+nixbot and Forgejo checks remain unverified. Update contributor instructions
+to explain the port conflict and avoid claiming full end-to-end parity.
+
+**December 28 shared-check baseline:** the actual shared `.#ci` command ran in
+an isolated macOS checkout with network access and failed all three checks.
+The link checker reported one failed link in this plan; the cited link now
+redirects to an unrelated site, so the obsolete citation was removed. A repeat
+of the exact link checker passed all 74 links. The OSV
+scanner reported 148 matches across 28 package/version combinations (26 names;
+5 critical, 49 high, 79 medium, 12 low, 3 unknown), including existing Axios and Better Auth
+versions; these are lockfile matches, not confirmed exploitable deployments.
+All 148 reported package/version matches also occur in the npm lock on local
+`main`; this comparison does not establish whether every affected dependency
+is reachable in production. The lead was asked whether to investigate targeted
+remediation before Kennel, investigate supported temporary exceptions, or first
+review detailed findings.
+Semgrep reported six blocking findings: four mutable action references in the
+old Railway workflow, one in a test, and one in Calendar security code. All
+three affected files match local `main`; the test finding concerns a helper in
+a test file, while the Calendar finding needs separate security review. These
+findings require review and a lead decision on sequencing versus exceptions;
+do not silently suppress checks or perform unrelated package upgrades. Results
+are a local snapshot, not actual Forgejo statuses, and must be rerun after
+changes. The local configured hooks passed in the isolated shell, including
+the project TypeScript check and unit tests. A Linux Nix dry run planned nine
+build derivations; this Mac has no configured Linux builder, so it is not an
+actual build. Use the restored Forgejo/nixbot runner for the real Linux checks
+once the branch is reviewable and the lead authorizes publishing it.
+
 ## Goals and decisions already made
 
 - December 29: the lead chose one compatible non-authentication lockfile
@@ -1239,9 +1351,9 @@ x86-64 and ARM and Apple Silicon macOS as cached shell platforms. It mentions
 `devenv shell` for projects that have not yet migrated. It does not establish an
 organization-wide ban on native Windows or document a native Windows shell.
 The [Nix installation guide](https://nix.dev/install-nix) uses WSL2 for Windows.
-One ScottyLabs project documents a [manual installation](https://docs.scottylabs.org/cmugpt-agent/)
-as an alternative when its Nix shell cannot be used, so do not characterize
-native/manual development as forbidden by a universal policy. The guide's
+A previously cited ScottyLabs manual-installation link now redirects to an
+unrelated wiki and is no longer usable evidence of supported methods. The
+inspected documentation does not establish a universal native/manual ban. The guide's
 cached platforms do not include Intel macOS; Intel compatibility needs its own
 platform-owner confirmation and practical test.
 
@@ -1309,6 +1421,51 @@ derivation, adds an Apple Silicon engine, changes the app build from
 Prisma versions rather than relying on the semver range in `package.json`.
 
 ## Workstream 3: Kennel implementation and verification
+
+**Latest lead direction:** commit the current Kennel work as an in-progress
+checkpoint despite the pending release-age wait. Finish implementation and
+verification, then review the remaining security findings separately before
+merging. The checkpoint is not a claim that the pnpm lock, Linux package,
+Forgejo, preview, or production rollout has passed. Preserve the previously chosen PostHog release-age policy; the
+actual pnpm lock must match the merged manifest and pass a normal frozen
+install before calling this migration complete. The lead approved
+`minimumReleaseAgeStrict: true` after a disposable test showed default pnpm
+could add release-age exceptions automatically; strict mode rejects the too-new
+versions instead. A failed pnpm automatic install can still leave a warning
+and allow a command to run using existing dependencies, so successful frozen
+installation remains a separate gate. The previously generated
+pnpm research lock resolves PostCSS 8.5.28 while main's npm lock resolves
+8.5.35; this is a dev dependency difference, not an observed failure. Compare
+the final resolved graph and scan it after a policy-compliant refresh. The current lock still reflects
+older packages. The recorded release-age wait has not yet elapsed, so continue
+independent verification and do not add exceptions or claim a final clean
+install until it does. Actual Forgejo/preview and production rollout checks
+remain separate from a local commit.
+
+**December 29 preliminary verification:** evaluated the actual sanitized source
+flake's dev shells for aarch64-darwin, aarch64-linux and x86_64-linux, plus
+x86_64-linux Kennel and hooks derivations. Evaluation is not a build. A clean
+source copy using a copied, already installed npm dependency tree from main,
+Node 24, pnpm's automatic dependency verification disabled **only in that
+temporary copy**, and placeholder settings passed 165 unit tests, seven
+integration tests and all migrations, route type generation, TypeScript and a
+production build. The same build placed in a read-only package tree returned
+homepage and health 200, unauthenticated Calendar 401, and image 200 with MISS
+then HIT; the wrapper removed its temporary runtime. This macOS research does
+not verify the final pnpm dependency graph, normal strict policy, Linux Nix
+package, systemd, Forgejo, or a real signed-in flow. An earlier preliminary
+attempt symlinked an external node_modules; pnpm attempted an automatic install
+in that disposable copy, added temporary age exclusions there, and the Next
+build failed because its node_modules was outside the workspace. That attempt
+is invalid evidence; no exclusions were added to the project. The final lock,
+normal frozen install and all final checks must still run after the waiting
+period. The stale unused Calendar test helper's error message was corrected to
+avoid directing developers to run against their development database. Direct
+local runs of deadnix, statix, shellcheck, taplo, block-ai-slop and gitleaks
+passed on the relevant source or sanitized staged snapshot; these do not replace
+the generated nixbot hooks check. The Linux x86-64 image/Sharp SIGSEGV observed
+under emulation remains unresolved, and actual preview, production database
+identity, restore/rollback and Forgejo checks remain separate verification gates.
 
 **Status: implementation started for the lead-approved combined Kennel/pnpm
 PR.** Research and
@@ -1782,6 +1939,207 @@ independent migration work. A successful CI package build alone is not an image
 request test: verify a preview or equivalent packaged runtime explicitly before
 merge/deployment. Do not promote the experimental handler to production.
 
+**Clean-install correction:** the checkpoint's pnpm lock contains two YAML
+documents; a clean pnpm 12.9 frozen install rejected it as broken, including
+after restoring the initial document marker. Earlier tests missed the full
+clean-install failure. In an isolated checkout, retain only the unchanged
+project-dependency document and set `pmOnFail: ignore` in the workspace, matching
+Kennel's existing shell setting. A clean frozen pnpm 12.9 install then succeeded,
+generated Prisma Client, and left the dependency lock unchanged. The project
+now uses that combination. The clean macOS installation's unit suite passed
+146 tests; the corrected runtime tests were rerun separately and passed.
+The source-mode regression test revealed that the symlink tree inherited Nix's
+read-only directory modes; the script now makes only newly-created directories
+writable. The Linux Kennel derivation evaluates with the revised flake, but it
+has not been built. Verify
+the lock and full package in Nix and CI. The clean macOS checkout also passed
+all seven PostgreSQL integration tests and eight migrations, Next type generation,
+TypeScript, and a production build. The combined suite passed 147 unit and
+7 integration tests, but its summary printed `unknown` counts because pnpm's
+colored Vitest output defeated the existing parser. Strip terminal color codes
+in that parser and add a regression test before relying on the summary. After
+the fix, the clean combined run passed 148/148 unit tests and 7/7 integration
+tests and displayed both counts correctly.
+Using that build with source directories made
+read-only, the startup script returned health 200 and image MISS then HIT, and
+cleaned up on interrupt; the bundled config contains the chosen 256 MB limit.
+This still does not prove a Linux Nix build, systemd operation, eviction, or
+production credentials. `pmOnFail: ignore`
+does not enforce the pnpm version outside Nix; the Kennel shell and CI supply
+the pinned version. The dependency lifecycle-script policy remains unchanged.
+
+### Findings review and focused Hono investigation
+
+The lead requested a review. The [security findings report](pr-103-security-findings.md)
+inventories all 148 matches and records an initial source-based review of the
+six Semgrep findings, all 14 Better Auth matches, and all 15 Hono matches. It
+also discusses the five critical-scored matches and records a source-based
+initial applicability assessment for every remaining package family. Individual
+conditions, transitive runtime paths, deployment, and external configuration
+remain unresolved for many matches; the family assessment is not a basis for
+blanket exceptions. The 35 Axios and 23 DOMPurify matches are also grouped by
+their stated prerequisites and compared with the observed direct calls. The
+installed PostHog package contains a product-tour
+implementation using DOMPurify, but the extension can be loaded externally;
+the hosted configuration, served version and input ownership are unverified. No live
+attack or production database inspection was performed. Workflow removal and
+security suppressions have not been authorized.
+
+The lead approved further applicability review and investigation of a focused
+Hono update. Hono 4 security support ends in April 2027, and Hono 5 is current.
+In isolated prototype copies, 4.13.28 and 5.0.6 both passed TypeScript, 26
+selected existing tests, and nine temporary session, eligibility, and Calendar
+origin tests with mocked dependencies under Node 24. Those results do not cover
+the full suite, a clean lockfile install, deployment, browser flows, or CI. See
+the report for the upstream support policy, advisory details, and limitations.
+**Lead decision:** upgrade directly to Hono 5 in its own focused PR based on
+current `origin/main`. Write durable regression tests, update npm's lockfile,
+require Node 22.13 or newer and set `.nvmrc` to Node 22, address any necessary
+compatibility changes, and run full local checks. After
+that PR is merged, incorporate it into the Kennel branch and regenerate and
+verify the pnpm lock and Nix dependency hash. Do not assume this clears other
+security checks. The lead, who set up PostHog, does not believe Study uses
+product tours; this is useful context but not a verified hosted configuration.
+
+Hono implementation is committed as `8781d66` on the separate branch
+`upgrade-hono-5`, based on freshly fetched `origin/main` (`9f381f3`). A clean
+npm install, Next type generation and TypeScript, 154 unit tests, seven
+PostgreSQL integration tests, eight migrations, and a production build passed
+locally. The built standalone server returned expected homepage, health and
+unauthenticated Calendar statuses using placeholder configuration. A fresh
+OSV comparison removed 15 Hono matches (159 to 144) with no new matches; all
+other scanner findings remain. Lint matched main's 22 errors and 10 warnings.
+The Nix npm hash was recalculated, and the same prefetch tool reproduced the
+original hash. The x86-64 Linux Nix package and npm dependency hash built in
+an emulated official Nix container with Nix's sandbox and syscall filter
+disabled; the packaged runtime was not tested. The Next build logged a Prisma
+OpenSSL detection warning despite succeeding, so verify packaged runtime and
+engine configuration. Forgejo CI, real login and
+Calendar flows remain to be checked. Preserve the Kennel working tree when
+incorporating the eventual Hono PR.
+
+**December 28, Hono merged:** Forgejo `main` now points to `8781d66`. The lead
+directed us to incorporate that commit into the in-progress Kennel branch and
+refresh the pnpm lock, security scans and build evidence. Preserve all existing
+uncommitted migration work; record merge resolutions, scanner changes and any
+remaining verification gaps as the work proceeds.
+
+**Integration in progress:** Hono was merged as `a431b93`, resolving conflicts
+using Kennel's Node 24, pnpm, and Nix configuration. The saved Kennel work was
+restored to the working tree. The temporary Git stash and recovery archive
+`/private/tmp/study-kennel-before-hono.tar` remain available while verification
+is in progress. An initial merge-commit attempt was blocked by automatic
+approval review's workspace spending cap; approval access subsequently returned.
+
+The pnpm lock has a provisional Hono-only edit from 4.12.33 to 5.0.6; its
+tarball integrity was checked against the merged npm lock and the previously
+downloaded package. An isolated frozen lockfile-only structural check passed
+with `--trust-lockfile`; the normal supply-chain policy check failed offline
+because registry metadata was unavailable. This is not a fresh clean install
+or verification of that policy. Re-run the ordinary pnpm resolution, policy
+check and frozen install when access is restored. The chosen Kennel helper
+does not declare a separate manually maintained pnpm dependency hash in this
+flake; verify its actual Nix derivation rather than inventing one.
+
+An isolated copy using previously installed dependencies and the verified
+Hono 5 package passed 161 unit tests and TypeScript with Node 24 and the GNU
+tools supplied by the package. An initial run using macOS `cp` failed two
+packaged-server tests; rerunning with the wrapper's GNU tools passed. A build
+attempt with the full PostCSS configuration timed out in the sandbox; an
+earlier build that omitted that configuration is invalid evidence. A disposable
+database integration run could not begin because pnpm attempted to access the
+registry from the sandbox. Nix evaluation could not access the Nix daemon, and
+the scanner had no offline advisory database. No fresh security or Linux Nix
+build result is available. The old scan had 148 matches, 15 for Hono; 133 is
+only a historical subtraction, not a new scan or current advisory count. Once
+automatic approval access is restored, finish the merge, regenerate and verify
+the lock, then run the real scans and builds. Restore the requested production
+data, preview and developer-environment gates before merging the Kennel PR.
+
+**Refresh after approval access returned:** the normal pnpm 12.9 frozen
+lockfile check passed its supply-chain policy, and a clean install under Node
+24 generated Prisma Client without changing the lockfile. The package change
+is limited to Hono 5.0.6; the approved script-denial policy is unchanged. The
+clean installation passed 161 unit tests, seven disposable-PostgreSQL
+integration tests and all eight migrations, Next type generation, TypeScript,
+and a production build. With the standalone output copied to a read-only
+package tree, the runtime wrapper returned homepage and health 200, Calendar
+status 401 without a session, and image-cache MISS followed by HIT; temporary
+files were removed on shutdown. This macOS test does not prove Linux systemd or
+production behavior. The lint command still reports the previously deferred
+22 errors and 10 warnings.
+
+OSV Scanner 2.7.0 reported 133 dependency matches in the integrated lock: 15
+Hono matches were removed compared with the 148-match baseline and none were
+added. After the lead authorized the possible telemetry, the standard Semgrep
+auto scan returned the same six blocking findings and the same partial parsing
+warning as the baseline. See [the findings review](pr-103-security-findings.md). The Linux
+x86-64 Nix build of the actual Study package, Kennel manifest, hooks and Prisma
+engines passed in an emulated official Nix container with Nix's sandbox and
+syscall filter disabled. The hook's Vitest skip and temporary lint/format
+exceptions were in effect. The generated manifest declares `web`,
+`cmustudy.com`, Postgres and enabled previews. Its extension list includes
+`pg_uuidv7`, not `citext`; verify the actual deployment role can apply the
+`citext` migration. A successful build is not a Forgejo or packaged-runtime
+pass.
+
+**Linux package runtime and hooks:** the first emulated x86-64 build successfully
+produced the actual Study service and Kennel manifest, but the hooks check
+failed on two non-ASCII dashes in this review's new security-findings document.
+Those two dashes were replaced with ASCII, and the Linux checks passed on the
+repeat build. Starting the actual Linux Nix package via its runtime script with dummy
+configuration returned homepage and health 200 and unauthenticated Calendar
+status 401. An optimized-image request terminated Node with exit 139 in two
+tries; on the diagnostic retry the runtime directory was cleaned up. This is a
+real failure in the emulated test, but neither its cause nor behavior on a
+native Forgejo runner is established. The earlier macOS MISS/HIT does not
+clear this Linux failure. Investigate before declaring the package runtime or
+deployment ready; do not assume the crash is caused by Hono or the cache.
+Two direct Node probes narrowed the failure: requiring Sharp from the packaged
+app and from the separately built Nix dependency tree each exited 139 before
+Next or the cache handler ran. Setting `VIPS_NOVECTOR=1` did not change the
+result. These probes all used the same emulated x86-64 container; they do not
+distinguish a native-library packaging problem from an emulation problem or
+establish what will happen on native Linux.
+
+### Shared security-check exception research
+
+The lead requested an investigation of a temporary exception. The inspected
+Kennel revision's `security.nix` runs `osv-scanner scan source .` and `semgrep
+--config auto --error --exclude .forgejo .` as separate shared checks. The
+[Kennel CI guide](https://git.cmu.dev/ScottyLabs/kennel/src/commit/8c3061250bbb0cd144b1134a2ee03cbdd3bbdefa/sites/docs/src/guides/ci.md)
+says both checks are always included and the workflow statuses are required;
+it does not explicitly state whether project-level scanner exceptions are
+permitted. Do not call a scanner feature an approved ScottyLabs policy. The
+shared workflow and checks remain enabled; no exception has been applied.
+
+| Check | Scanner-supported targeted option | Consequences and verification |
+| --- | --- | --- |
+| OSV Scanner | A root `osv-scanner.toml` next to `pnpm-lock.yaml` can list individual advisory IDs, reasons, and expiry dates. The [documentation for the pinned v2.7.0](https://github.com/google/osv-scanner/blob/v2.7.0/docs/configuration.md) uses `ignoreUntil`; newer documentation calls this `effectiveUntil`, which the pinned scanner rejects. | One ID also suppresses its aliases and may suppress the same advisory for another matching package/version in the same lockfile; unrelated new advisory IDs remain visible. The earlier 148 package/advisory matches comprised 146 distinct IDs; after the Hono update the fresh scan reports 133 matches. Each would require a reviewed risk decision; blanket exceptions would hide known findings and do not demonstrate safety. Expiry and ownership require the lead's choice. |
+| Semgrep | The [Semgrep documentation](https://docs.semgrep.dev/ignoring-files-folders-code) supports a `nosemgrep: <fully-qualified-rule-id>` comment at a specific finding. Kennel's own source has an example of a rule-specific comment. | It hides that rule at the annotated location, not other rules or files. It has no automatic expiration; a separate tracked removal deadline or enforced check is needed. A file-wide `.semgrepignore` is broader and hides all findings in excluded files. Do not suppress the Calendar security finding without a separate review and lead decision. |
+
+**Isolated tests:** using Kennel's pinned OSV Scanner 2.7.0 and a copy of the
+lockfile, a test-only exception for one advisory reduced the reported matches
+from 148 to 147; an expired exception restored all 148. The current online
+`effectiveUntil` field caused 2.7.0 to reject the configuration, so an upgrade
+of the pinned scanner must revalidate syntax and expiry. Using Kennel's pinned
+Semgrep 1.180.0 and its `--config auto --error --exclude .forgejo` flags in a
+disposable checkout, a rule-specific annotation on the existing test finding
+reduced six findings to five without changing the other five. Both baseline
+and annotated scans also emitted the same partial-parsing warning for the
+privacy page. Neither test changed Study's working tree, proved a finding safe,
+or checked ScottyLabs governance. No dated production exception is proposed
+until the lead chooses its scope, owner, expiry and remediation sequence.
+
+A workflow-level green status after exceptions would mean the remaining
+unignored checks pass; it would not mean the ignored risks have been fixed.
+Actual Forgejo statuses may differ because the shared workflow uses `@main`,
+the vulnerability database changes, and the platform's enforcement is not yet
+verified. Removing or replacing the shared checks with placeholders is outside
+the selected plan. If the lead wants actual findings kept visible while not
+blocking, a separate reporting/baseline design would need investigation; these
+native ignores hide the matching findings in normal scanner output.
+
 ### File-by-file implementation plan
 
 Perform independent research and test fixtures while choices are pending; do
@@ -1952,23 +2310,304 @@ development copy; verify behavior with the actual pinned Kennel version.
 
 ## Workstream 4: remove the obsolete Railway workflow
 
-**Status, December 28:** the lead confirmed Railway is retired and requested
-the separate `remove-railway-workflow` branch now. The old workflow has been
-removed on this branch. Current Forgejo runs 228, 230, 231 and 232 used
-`.forgejo/workflows/test.yml` and succeeded; run 232 reports both unit and
-integration jobs successful. [Forgejo's documented discovery](https://forgejo.org/docs/latest/user/actions/overview/)
-uses `.github` only if `.forgejo/workflows` is absent. Main and all five open PR heads have
-`.forgejo/workflows`; the old file exists on four of those PR heads, but does
-not take precedence there. The current `dev` and `stage` branches have neither
-workflow directory. Removing the file on main does not rewrite other branches.
+**Status, December 28:** the lead requested this cleanup now in a separate
+focused branch, `remove-railway-workflow`. The lead reports it was merged, and
+Forgejo `main` now points to the cleanup commit `894a7ee`. The Kennel branch incorporated that commit in merge `6eebd58`.
+Railway retirement was confirmed by the lead. Forgejo's public run pages show
+successful `test.yml` runs for the Hono, Zod, Next and CI-repair PRs (runs 232,
+231, 230 and 228); the Hono run has successful unit and integration jobs.
+[Forgejo's documented workflow discovery](https://forgejo.org/docs/latest/user/actions/overview/)
+prefers `.forgejo/workflows` when that directory exists. The [public GitHub repository](https://github.com/ScottyLabs/study) identifies itself as a
+read-only mirror and its Actions runs API reports zero runs, although its
+workflow API still lists the Railway file as active. Both GitHub and Forgejo
+branch-protection APIs returned HTTP 401 without authentication; their required
+status settings and private integrations are not independently verified. Check
+the cleanup PR's actual statuses before merging and record any other consumers
+found. Removing this file on main does not rewrite other branches.
+Public checks of the five open PR heads found `.forgejo/workflows` on all of
+them; four still contain the old file. The `dev` and `stage` branches contain
+neither workflow directory. The removal is now included in the Kennel branch. No remote workflow, settings, secrets or Railway resources were
+changed.
 
-The [public GitHub repository](https://github.com/ScottyLabs/study) identifies itself as a read-only mirror. Its
-Actions API reported zero workflow runs, although its workflow endpoint still
-listed the Railway file as active. Unauthenticated requests for Forgejo and
-GitHub branch-protection settings returned HTTP 401, so required status rules
-and private external integrations remain unverified. Check the cleanup PR's
-actual Forgejo statuses and any accessible repository settings before merging;
-do not claim those unknown settings were verified.
+The lead requested a fresh security review and resolution of the remaining
+checks. Initial scans after the merge reported 133 OSV package/advisory matches
+and two Semgrep findings; the four Railway-workflow findings are gone. The
+test-only dynamic regular expression was replaced with an equivalent literal
+for its only selector. With the lead's approval, the existing Calendar tag
+length was also made explicit in the decryption call, and a fixture produced
+before that change still decrypts. Escaping two privacy-page ampersands keeps
+their rendered text while removing Semgrep's partial-parsing warning. The
+resulting full Semgrep scan reported zero findings and zero parsing warnings.
+All 162 unit tests, seven integration tests, typecheck and production build
+passed; the tests used a disposable PostgreSQL database.
+
+The lead chose focused dependency PRs, each subject to a separate decision,
+and selected Axios first. An isolated Axios 1.23.0 pnpm lock prototype reduced
+OSV matches from 133 to 95 (35 Axios, two form-data, one follow-redirects; no
+new matches); it added two proxy-related dependencies. The separate npm-based
+`upgrade-axios-security` branch has now been implemented from main. Its actual
+npm scan fell from 144 to 106 matches with the same 38 removals and no new
+matches. Clean install, 155 unit tests, seven integration tests, typechecking,
+production build, placeholder-configuration standalone smoke checks, and the
+x86-64 Linux Nix package build under Docker emulation passed. That build used
+Nix with sandboxing and syscall filtering disabled and does not verify the
+deployed runtime. Real course loading and Forgejo CI remain to be verified. After that PR merges,
+merge it into this branch, regenerate the pnpm lock, and repeat the security and
+build checks. An independent PostHog 1.467.14 prototype reduced
+matches from 133 to 105 (23 DOMPurify, three protobufjs and two OpenTelemetry;
+no new matches), but pnpm automatically added three release-age exclusions to
+the prototype workspace file. Neither that update nor those policy exceptions
+are approved. Recheck package versions, behavior, lock effects and advisories
+before proposing a PostHog decision. Better Auth remains its own investigation.
+The previous emulated-Linux Sharp crash and production rollout gates remain open.
+
+### Decision pending: scope of the remaining non-authentication fixes
+
+The lead asked whether the remaining non-Better-Auth findings belong in one
+PR. Better Auth itself will definitely have a separate PR after investigation;
+its `defu` and `kysely` dependencies should be evaluated with that work rather
+than changed behind the authentication decision.
+
+| Option | Scope | Benefits and trade-offs |
+| --- | --- | --- |
+| **A: One compatible lockfile refresh, then investigate residual findings separately if needed (recommended)** | A single PR updates compatible non-authentication dependencies in the existing lockfile: glob, minimatch, picomatch, micromatch, YAML, postcss-selector-parser, source-map-js, semver, fflate, and Babel runtime where resolvable. No direct-dependency major updates, forced overrides, or auth changes without another decision. | One review and full verification cycle for related security maintenance. The changes span different dependency families, so review the entire diff and runtime behavior. Does not promise to clear every remaining advisory. |
+| **B: Split compatible updates by dependency family** | Separate the build/test toolchain, PostHog's fflate, and UI/Babel paths into focused PRs, with additional PRs only if needed. | Smaller diffs and easier fault isolation, but more CI/PR cycles and repeated lockfile churn. |
+| **C: One broad PR that also attempts to remove every non-authentication match** | Include the compatible refresh plus whatever parent upgrades, major versions, or overrides are required for remaining glob/minimatch findings. | Could clear more matches, but scope and compatibility are unknown; changes could affect unrelated toolchain or Google-client paths. Requires reviewing and choosing those higher-impact changes before implementation. Not recommended without more investigation. |
+
+**Research, not implementation:** disposable npm and pnpm lockfile refreshes
+reduced the respective post-Undici/parse5 snapshots from 31 to 19 matches and
+from 30 to 19 distinct IDs, with no new advisory IDs. The npm prototype passed
+a clean install, 157 unit tests, seven integration tests, route type generation,
+TypeScript, and a production build. One still-affected glob advisory moved to
+the newer package version; this is the same advisory, not a
+newly introduced issue. The remaining 19 are 14 Better Auth, one `defu`, one
+`kysely`, one glob, and two minimatch matches. `glob` 10 and `minimatch` 9
+remain constrained by parent packages, including sucrase and gaxios/rimraf;
+the OSV entries list fixes in newer major versions. Determine actual use and
+assess parent upgrades, compatible alternatives, or a narrowly reviewed override
+before deciding on another PR. The pnpm experiment used the same three
+unapproved PostHog exceptions in its disposable starting copy only; it does not
+change the project's policy and is not the real Kennel lock. Real lockfile
+resolution, release policy, application behavior, deployment, and CI remain
+to be verified. Security advisories and lockfiles can change over time.
+
+**Lead choice:** A. Implement one compatible non-authentication lockfile
+refresh, then investigate the residual glob and minimatch findings. Keep
+Better Auth and its dependencies in their separate investigation; major
+updates or overrides require another decision.
+The chosen refresh is implemented on `refresh-remaining-security-lock` from
+main. Its npm lock scans at 19 matches, down from 31, with no new advisory
+IDs. Clean install, 157 unit and seven integration tests, typechecking,
+production build and standalone smoke checks passed. The x86-64 Linux Nix
+package built under Docker emulation with sandboxing and syscall filtering
+disabled, with the existing Prisma OpenSSL-detection warning. Forgejo CI,
+deployed runtime and signed-in verification remain outstanding; the real
+Kennel pnpm lock remains pending.
+
+### Remaining glob/minimatch advisories after the compatible refresh
+
+**Ordering question: may security updates follow Kennel?** The lead asked
+whether the remaining non-authentication and Better Auth updates must precede
+the migration. No new ordering or exception choice has been made. Finishing
+migration implementation, local checks and preview research can proceed
+independently, but the pinned Kennel security check runs OSV against the
+lockfile and the pinned Kennel CI guide says its statuses are required for
+main. Unignored advisory matches are expected to fail that check. Actual
+Forgejo enforcement and the shared workflow at `@main` still require
+verification. A post-migration package-update sequence would therefore need
+individual, justified, time-limited exceptions accepted by the project lead
+and permitted by the platform, or some separately approved CI policy; the
+scanner's technical support for exceptions does not establish platform
+permission. The real pnpm lock is stale, so rescan before deciding exactly
+which findings would need action.
+
+Deferring a dependency update is a risk decision distinct from passing CI.
+The two critical-rated Better Auth matches in the last main scan require
+plugins not explicitly enabled by the checked-in configuration, but other
+findings, `defu`/`kysely`, deployment configuration, artifact contents and
+actual exposure remain unverified. Complete an advisory-by-advisory risk
+review and address any applicable high-risk issue before a production rollout;
+if residual items are deferred, document ownership, reasons, deadline and
+review dates. Do not treat scanner exceptions or a green check as a fix. The
+observed deployment was previously on an older commit, so recheck which
+version runs and apply the existing database, rollback and deployment gates.
+A proposed order is to finish Kennel verification, assess the remaining
+advisories and CI options, then decide whether to fix or temporarily accept
+each item before the merge/rollout; perform the full Better Auth update-or-
+replace investigation as its separate workstream. This is a recommendation,
+not an approved policy exception or authorization to deploy.
+
+
+Main `e93531b` is merged into Kennel. The real Kennel pnpm lock remains the
+previous, manifest-mismatched snapshot; it reported 95 OSV matches. A fresh
+scan of main's npm lock and a disposable combined pnpm prototype each reported
+19 matches: 14 Better Auth, one `defu`, one `kysely`, one glob and two
+minimatch. The pnpm prototype inherited the three unapproved PostHog age
+exceptions only in its disposable directory; it is not the real Kennel lock.
+Semgrep was not rerun and the PostHog release age was not checked, per the
+lead's request. Repeat the real pnpm lock refresh, install and scan when the
+previously chosen waiting period has elapsed.
+
+The remaining three non-authentication matches are rated moderate by OSV:
+
+- [Glob cancellation](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4):
+  an aborted filesystem walk can continue working. The pinned glob 10.5.0
+  remains affected; fixes are listed in newer major lines.
+- [Minimatch escaping](https://github.com/advisories/GHSA-c859-jr93-m5j4):
+  certain text is not treated as the intended literal pattern. The pinned
+  9.0.9 remains affected; a fix is listed in 11.0.8.
+- [Minimatch pattern expansion](https://github.com/advisories/GHSA-g3hv-75wg-m249):
+  specially formed patterns can consume excessive resources when optimization
+  level 2 or greater is used. The installed glob sets level 2; that does not
+  establish that an attacker can supply a pattern. A fix is listed in 11.0.1.
+
+The observed production npm dependency paths are `tailwindcss -> sucrase ->
+glob` and `google-auth-library/googleapis -> gaxios -> rimraf -> glob`, with
+`glob -> minimatch`. Study does not directly import these tools in its app
+source. Sucrase's glob call is in its CLI; no rimraf import was found in the
+inspected gaxios runtime source. This narrows the known paths but does not
+prove that no other callers or deployed code are affected. User-controlled
+patterns, active artifact contents and runtime calls remain unverified.
+
+A disposable npm prototype updated Sucrase 3.35.0 to 3.35.1 and changed direct
+`google-auth-library` 10.5.0 to 11.4.1 and `googleapis` 160.0.0 to 191.0.0.
+Sucrase 3.35.1 removes its glob dependency; Google Auth 11 and Google APIs 191
+resolve gaxios 8, which removes its rimraf dependency. Together they removed
+all glob 10/minimatch 9 instances in the prototype. OSV fell from 19 to 16
+matches and 16 distinct IDs, all Better Auth or its `defu`/`kysely`
+dependencies, with no newly reported matches. Sucrase alone and Google upgrades
+alone each left the affected glob via the other parent. A separate prototype
+upgrading `googleapis` alone also kept the direct Google Auth 10 dependency and
+therefore gaxios 7 and glob 10, alongside nested newer Google packages. Both
+direct Google dependencies need coordinated review to eliminate that path.
+No overrides were used. The combined prototype passed clean npm install, 157 unit tests, seven
+integration tests, route type generation, TypeScript and a production build;
+these tests mock parts of Calendar and do not verify real Google authorization,
+refresh, event creation/deletion, production behavior, actual Forgejo or pnpm.
+`googleapis` is a major update, Study imports its Calendar implementation by
+package path, and the OAuth/transport stack changes; investigate release notes
+and verify the full Calendar lifecycle before any Google upgrade PR is merged.
+Better Auth is not the Google auth client and remains its own investigation.
+
+| Choice | Work | Trade-offs |
+| --- | --- | --- |
+| A: two focused PRs | First update Sucrase to the compatible version, then separately update Google API and authentication libraries after detailed compatibility work and live Calendar testing. | Isolates the build dependency from Calendar's major updates; the three scanner matches remain until both paths are removed. |
+| B: one PR | Update Sucrase and both Google libraries together with the same verification. | Resolves all three npm findings together, but combines unrelated build and Calendar behavior changes. |
+| C: investigate before choosing | Keep the current versions while researching parent compatibility and documented upstream support. | Avoids committing to Google major updates until review is complete; known matches remain. |
+| D: force dependency overrides | Override the glob/minimatch versions to fixed major lines without updating their parents. | Potentially breaks parent APIs and platform support; version constraints are deliberately bypassed. Not recommended without strong evidence and a separate decision. |
+
+**Lead choice:** pending. These are prototypes and proposals; no production
+package version or policy exception has been changed by this research.
+
+**Undici/parse5 merged:** main commit `3493f87` has been merged into the
+Kennel branch. The npm lock is not used by Kennel; the combined pnpm refresh
+and its verification remain pending under the previously chosen PostHog
+release-age policy. The lead requested a scope recommendation for remaining
+non-Better-Auth advisories; Better Auth is explicitly a separate PR following
+its own investigation. Do not add unapproved age exceptions or combine the
+authentication decision into an unrelated security update.
+
+**Vite/Vitest merged; fresh security scan:** main commit `2d498aa` is now
+integrated into Kennel. Semgrep auto found zero findings and zero parse errors.
+OSV reports 95 matches in the actual stale pnpm lock, 40 in main's npm lock,
+and 40 in a disposable combined pnpm prototype. The latter is not the project
+lock and carries three temporary PostHog age exceptions only in the prototype.
+Refresh the real pnpm lock without exceptions after the selected waiting period,
+then repeat the scans and verification. An isolated Undici/parse5 refresh
+reduced both current npm and projected pnpm scans from 40 to 31 matches with
+no added matches. The lead approved implementing this as a separate focused
+PR from main; it is implemented on `refresh-undici-parse5-security` and its
+exact npm lock scans at 31 matches, down from 40. Clean installation, 157 unit
+tests, seven integration tests, typecheck, production build and standalone
+smoke checks passed. The x86-64 Linux Nix build passed under Docker emulation
+with sandboxing and syscall filtering disabled, with the existing Prisma
+OpenSSL-detection warning. Forgejo, signed-in flows, and deployed runtime
+verification remain outstanding. Do not add the temporary PostHog exceptions
+to Kennel. See the detailed
+[security review](pr-103-security-findings.md), including the distinct remaining
+package families and deployment limitations.
+
+**Indirect security refresh merged:** main commit `89f7307` is integrated into
+the Kennel branch. Its npm lock is not used by Kennel; the equivalent pnpm
+transitive refresh is pending alongside the PostHog lock refresh, which must
+wait until PostHog 1.467.14 and its dependencies satisfy release-age policy.
+The lead also approved a separate focused Vite/Vitest PR from current main.
+After it merges, integrate it and regenerate and scan the combined pnpm lock
+without adding unapproved release-age exceptions.
+The separate `upgrade-vite-vitest-security` branch now resolves Vite 8.4.6
+and Vitest 4.1.12. Its npm scan decreased from 50 to 40 matches with no new
+matches, and clean npm installation, 157 unit tests, seven integration tests,
+typechecking and production build passed. A disposable combined pnpm lock
+fell from 49 to 40 matches, without adding exceptions beyond the three
+unapproved PostHog exceptions inherited only by the research copy. Actual
+Kennel lock regeneration and checks remain pending; real Forgejo and signed-in
+verification are outstanding. The x86-64 Linux Nix package built under
+Docker emulation with Nix sandboxing and syscall filtering disabled, while
+emitting the previously observed Prisma OpenSSL-detection warning; it does
+not establish deployed-runtime health.
+
+**Remaining security research:** see [the current findings review](pr-103-security-findings.md)
+for a proposed indirect-dependency lock refresh and a separate Vite/Vitest
+candidate. The first reduced a disposable npm scan from 78 to 50 and a pnpm
+prototype from 67 to 49; the npm prototype passed a clean install, 157 unit
+and seven integration tests. The second reduced an npm prototype from 78 to 68;
+its tooling update and cross-platform validation need separate review. Both
+were research only. The lead has now approved a focused indirect-dependency
+refresh PR before the Vite/Vitest candidate. It is now implemented on
+`refresh-security-transitives`, where the exact npm lock scan fell from 78 to
+50 matches and clean install, 157 unit tests, seven integration tests,
+typecheck and production build passed. The x86-64 Linux Nix package also
+built under Docker emulation with Nix sandboxing and syscall filtering
+disabled; the deployed runtime, Forgejo CI and signed-in behavior remain to be
+checked. Preserve the separate Better Auth
+update-versus-replace investigation; after the focused PR merges, integrate it
+and rescan the Kennel lock under its existing release-age policy.
+
+**PostHog merged; pnpm lock refresh pending:** `origin/main` commit `1268769`
+has been merged into the Kennel branch. Its final manifest requires
+`posthog-js` `^1.467.14`, which differs from the earlier 1.467.13 prototype.
+Pnpm attempted to add three release-age exceptions for 1.467.14 and its
+`@posthog/browser-common` and `@posthog/core` dependencies. Those exceptions
+were not approved or retained. The worktree's pnpm lock remains at the
+pre-PostHog version and does not yet match `package.json`; a frozen install
+cannot pass until the lock is refreshed. The lead chose to wait until the
+releases meet the policy, without adding exceptions. The latest of the three
+was published December 28 at 20:26:09 UTC; with pnpm's one-day minimum age,
+retry after December 29 at approximately 15:26 Eastern, then verify a frozen
+install and rerun the actual project lock's OSV scan. Semgrep auto on the merged source reported
+zero findings and zero parse errors. A disposable 1.467.14 lockfile with the
+three temporary exceptions produced 67 OSV matches (66 distinct advisory
+IDs), compared with 95 before PostHog: 23 DOMPurify, three protobufjs and two
+OpenTelemetry matches disappeared, with none added. The exceptions exist only
+in the disposable prototype. Do not claim the project pnpm lock or CI has
+passed until the decision and real refresh are complete.
+
+**Axios merged and rescanned:** main commit `8218bf2` was merged into the
+Kennel branch. The pnpm lock was refreshed without adding release-age
+exceptions; the Nix npm hash from the npm branch is not applicable to Kennel's
+pnpm helper. OSV now reports 95 matches across 93 advisory IDs, down from 133
+with the expected 38 removed and no additions. Semgrep auto reports zero
+findings and zero parsing errors on a clean snapshot. The largest remaining
+family is DOMPurify through PostHog (23 matches), followed by Better Auth (14).
+See [the security review](pr-103-security-findings.md) for dependency paths and
+limits. The lead selected PostHog browser as the next focused dependency investigation;
+do not silently upgrade it or add release-age exceptions. A new disposable
+prototype selected `posthog-js` 1.467.13 without adding exceptions to the
+pnpm policy. Its OSV result was 67 matches versus 95 (23 DOMPurify, three
+protobufjs and two OpenTelemetry removed; none added). This is research,
+now approved for implementation as a separate browser-package PR from main;
+the version must be reevaluated at implementation time. Prototype typechecking and 16 selected group tests passed,
+but the tests mock PostHog and cannot verify real analytics delivery. A clean frozen install and the full Kennel test suite
+passed with Node 24 and the Nix-provided GNU utilities: 163 unit and seven
+integration tests, after all eight migrations. An initial macOS test run used
+Apple `cp` and failed two packaged-server tests; the GNU-tool rerun passed. The separate PostHog browser branch now resolves npm 1.467.14 from
+`^1.467.13`; its npm scan fell from 106 to 78 matches. The 1.467.13 pnpm
+prototype passed policy without exceptions, but the pnpm lock must be resolved
+again and tested after the focused PR merges. Its real analytics delivery and
+Forgejo checks remain outstanding. Its clean npm install, 157 unit tests,
+seven integration tests, typecheck, production build and Linux Nix package
+build under Docker emulation passed. That emulated build disabled Nix
+sandboxing and syscall filtering and does not verify the deployed runtime.
 
 1. Verify the cleanup PR runs the existing Forgejo unit and integration jobs.
    Inspect required-status settings and any private integrations if access is

@@ -6,11 +6,24 @@ A Next.js app deployed by [kennel](https://git.cmu.dev/ScottyLabs/kennel).
 
 ## One-time setup
 
-The project requires Node.js 22.13 or newer. The devenv shell provides Node 22;
-outside that shell, `nvm use` selects Node 22 from `.nvmrc` if you use nvm.
+Install Nix or Lix and configure the ScottyLabs binary cache using the
+[platform setup guide](https://docs.kennel.scottylabs.org/guides/local-development/).
+Windows developers should use WSL2. For an existing Nix or Lix installation,
+add these settings to `/etc/nix/nix.conf`, preserving any existing values:
 
-Install [devenv](https://devenv.sh/getting-started/) and its shell hooks (stop before devenv init), then
-sign in to OpenBao so secretspec can resolve this project's secrets:
+```text
+extra-substituters = https://cache.scottylabs.org
+extra-trusted-public-keys = deploy-01.scottylabs.org-1:TtFRYjsx76lUXkCDvobNkTFZGOeLZFKTzdKX9oyiCcY=
+```
+
+Restart the Nix daemon after changing its configuration. On macOS, run
+`sudo launchctl kickstart -k system/org.nixos.nix-daemon`; on a Linux or WSL2
+installation using systemd, run `sudo systemctl restart nix-daemon`. These are
+one-time machine setup steps, not commands to repeat for every shell.
+
+See the [development guide](docs/development.md) for setup, services, tests,
+hooks, and local database migration. Sign in to OpenBao before entering the
+project shell:
 
 ```bash
 nix run git+https://git.cmu.dev/ScottyLabs/kennel#login
@@ -18,60 +31,38 @@ nix run git+https://git.cmu.dev/ScottyLabs/kennel#login
 
 ## Running the app
 
-Make sure you run `devenv allow` the first time you open the shell so the environment loads properly!
-
-Starting services (postgres, ricochet):
+From the repository, enter the development shell and start the local services:
 
 ```bash
-devenv up
+nix develop
+pitchfork start --local
+migrate
+pnpm run dev
 ```
 
-Once you see postgres ready and ricochet running, open a devenv shell:
-
-```bash
-devenv shell
-npm ci
-migrate               # applies prisma migrations
-```
-
-Run the app in the same devenv shell:
-
-```bash
-npm run dev
-```
-
-Keep `devenv up` running in its own terminal.
+The shell installs the pinned Node.js and pnpm tools, resolves development
+secrets, and installs dependencies on entry. Pnpm does not automatically approve
+release-age exceptions; see the development guide if an install is blocked.
+Pitchfork starts PostgreSQL and
+Ricochet in the background. Use `pitchfork status` to inspect services,
+`pitchfork logs postgres` for PostgreSQL logs, and `pitchfork stop --local` to
+stop the services. Ricochet uses port 8090; if an older development session is
+already using that port, stop the old session before starting these services.
+Access to the CMU directory may require the campus network or VPN.
 
 ## Tests
 
-Run tests from a devenv shell so they use the same Node.js and PostgreSQL setup
-as the app. Start `devenv up` in another terminal first, then install
-dependencies and apply the local migrations if you have not already done so:
-
-```bash
-devenv shell
-npm ci
-migrate
-```
-
-From that shell:
+From `nix develop`, run:
 
 | Command | Runs |
 | --- | --- |
-| `npm test` or `npm run test:unit` | Every unit test in `src/` and `test/unit/`; these tests must not require PostgreSQL. |
-| `npm run test:integration` | Every database-backed test in `test/integration/`; creates, migrates, and destroys a temporary PostgreSQL database unless `DATABASE_URL_TEST` is set. |
-| `npm run test:all` | Runs the unit suite, then the integration suite only if unit tests pass, and prints a final pass/fail and test-count summary. |
+| `pnpm run test:unit` | Unit tests in `src/` and `test/unit/`; no PostgreSQL required. |
+| `pnpm run test:integration` | Database-backed tests in `test/integration/`; uses a disposable local PostgreSQL database unless `DATABASE_URL_TEST` is set. |
+| `pnpm run test:all` | Runs the unit suite, then the integration suite if unit tests pass. |
 
-All test commands use Vitest. The temporary database runner creates, migrates,
-and destroys a test database. To use an existing dedicated test database
-instead, set `DATABASE_URL_TEST` when invoking `npm run test:integration`:
-
-```bash
-DATABASE_URL_TEST="postgresql://.../dedicated_test_database" npm run test:integration
-```
-
-`DATABASE_URL_TEST` must be different from `DATABASE_URL`; never point it at a
-development, shared, or production database.
+To use an existing dedicated test database, set `DATABASE_URL_TEST` when
+invoking `pnpm run test:integration`. It must differ from `DATABASE_URL`;
+never point it at a development, shared, or production database.
 
 ### Test placement
 
@@ -89,18 +80,15 @@ test files directly under `test/`.
 To stop a suite after its first failed test, append Vitest's `--bail=1` flag:
 
 ```bash
-npm run test:unit -- --bail=1
-npm run test:integration -- --bail=1
-npm run test:all -- --bail=1
+pnpm run test:unit --bail=1
+pnpm run test:integration --bail=1
+pnpm run test:all --bail=1
 ```
-
-The first `--` tells npm to pass `--bail=1` to Vitest rather than interpret it
-as an npm option.
 
 ## Database
 
-`devenv up` runs PostgreSQL on a unix socket and exports `DATABASE_URL`. There
-is no password and no port to configure.
+Pitchfork runs PostgreSQL on a Unix socket; the development shell exports
+`DATABASE_URL`. There is no password or port to configure.
 
 | Command | Does |
 | --- | --- |
@@ -110,6 +98,31 @@ is no password and no port to configure.
 
 Deployed services migrate themselves on startup, so a migration ships with the
 commit that needs it.
+
+### Moving an existing local database
+
+The new PostgreSQL cluster does not automatically reuse the old devenv data.
+If you want to keep that data, first make a backup while using the old branch
+and its running devenv database:
+
+```bash
+pg_dump --format=custom --file="$HOME/study-local-backup.dump" "$DATABASE_URL"
+```
+
+Keep the backup outside the repository. On the Kennel branch, enter `nix develop`
+and run `pitchfork start --local`. Before running `migrate`, restore only into
+the new **empty local** database:
+
+```bash
+pg_restore --exit-on-error --no-owner --no-privileges \
+  --dbname="$DATABASE_URL" "$HOME/study-local-backup.dump"
+migrate
+```
+
+Check that `DATABASE_URL` points to the new local database first. If it already
+contains data, stop and investigate instead of restoring over it. Keep the old
+database and backup until you have verified the new one. For a clean start,
+skip the backup and restore and run `migrate` on the new database.
 
 ## Environment
 
@@ -121,7 +134,9 @@ Only `src/env.js` may read the environment at runtime. Next inlines any direct
 `process.env.FOO` at build time, so a value read that way in a component or
 route handler is whatever it was during the build, not during the request.
 
-You do not need a .env anymore, unless you are working on a feature that requires adding new environment variables that do not exist in OpenBao yet. You should delete your .env (or clear it) so it doesn't overwrite the OpenBao variables.
+OpenBao provides the shared development settings. If you use a local `.env` for
+personal values, keep it private and check the configured provider precedence
+before relying on it.
 
 ## Deployment and CI
 
@@ -130,17 +145,11 @@ or updated. It runs unit tests first and only starts the PostgreSQL integration
 tests after they pass. It does not run again for ordinary branch pushes or when
 a pull request is merged.
 
-Kennel independently receives Forgejo's pull-request and push webhooks: an open
-pull request gets a preview at `study-web-pr-<number>.scottylabs.net`, and a
-push to `main` deploys production at `cmustudy.com`. Kennel currently starts
-those deployments as soon as it receives its webhook; the repository workflow
-cannot make it wait for CI. Configure the two `Test` workflow job statuses as
-required checks for `main` so an untested or failing pull request cannot be
-merged and therefore cannot reach production. Progress for the independent
-Kennel build and deployment appears as `kennel/build` and `kennel/deploy`
-commit statuses.
-
-## Project structure
+The shared `CI` workflow runs platform network and security checks. Nixbot
+builds the Kennel manifest and hooks checks. Kennel uses those artifacts for
+preview and production deployments; inspect the actual commit statuses and
+preview before merging. A deployment can occur independently of the project
+`Test` workflow, so configure the appropriate required checks for `main`.
 
 ## Project structure
 
@@ -158,10 +167,4 @@ commit statuses.
 
 - `src/styles` contains global and component-level CSS.
 
-- `flake.nix` builds the deployable package
-
-- `devenv.nix` declares the development environment and what kennel deploys.
-
-- `flake.nix` builds the deployable package
-
-- `devenv.nix` declares the development environment and what kennel deploys.
+- `flake.nix` declares the development shell and builds the deployable package.

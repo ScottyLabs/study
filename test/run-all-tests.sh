@@ -17,7 +17,9 @@ trap cleanup EXIT
 test_count() {
   local log_file="$1"
   local summary
-  summary="$(grep -E 'Tests +[0-9]+ passed \([0-9]+\)' "$log_file" | tail -n 1 || true)"
+  local escape
+  escape="$(printf '\033')"
+  summary="$(sed -E "s/${escape}\\[[0-9;]*[[:alpha:]]//g" "$log_file" | grep -E 'Tests +[0-9]+ passed \([0-9]+\)' | tail -n 1 || true)"
 
   if [[ "$summary" =~ Tests[[:space:]]+([0-9]+)[[:space:]]+passed[[:space:]]+\(([0-9]+)\) ]]; then
     printf '%s/%s' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"

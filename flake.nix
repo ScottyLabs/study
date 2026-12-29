@@ -100,7 +100,7 @@
             ${lib.getExe nodejs} "$1"/share/migrate/node_modules/prisma/build/index.js \
               migrate deploy --schema "$1"/share/migrate/schema/schema.prisma
 
-            exec ${lib.getExe nodejs} "$1"/share/study/server.js
+            exec ${pkgs.bash}/bin/bash ${./scripts/run-packaged-server.sh} "$1" ${lib.getExe nodejs}
           '';
 
           study =
@@ -200,7 +200,13 @@
                     addAutoPatchelfSearchPath "$libdir"
                   done < <(find "$out/share/study" -type f -name 'libvips-cpp.so*' -exec dirname {} \; | sort -u)
                   autoPatchelf "$out/share/study"
-                  makeWrapper ${start} "$out/bin/study" --add-flags "$out"
+                  makeWrapper ${start} "$out/bin/study" --add-flags "$out" \
+                    --prefix PATH : ${
+                      lib.makeBinPath [
+                        pkgs.coreutils
+                        pkgs.findutils
+                      ]
+                    }
                   runHook postInstall
                 '';
                 meta = {

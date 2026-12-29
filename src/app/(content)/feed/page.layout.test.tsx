@@ -52,9 +52,8 @@ const stylesheetPath = path.resolve(
   "../../../styles/components.css",
 );
 
-function lastRuleBody(css: string, selector: string) {
-  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const matches = [...css.matchAll(new RegExp(`${escaped}\\s*\\{([^}]*)\\}`, "g"))];
+function lastTopBarRuleBody(css: string) {
+  const matches = [...css.matchAll(/\.top-bar\s*\{([^}]*)\}/g)];
   return matches.at(-1)?.[1] ?? null;
 }
 
@@ -89,7 +88,7 @@ describe("feed page filter bar layout", () => {
 
   test("filter bar is not sticky, so it cannot cover the New group button when scrolling", () => {
     const css = fs.readFileSync(stylesheetPath, "utf8");
-    const topBarRule = lastRuleBody(css, ".top-bar");
+    const topBarRule = lastTopBarRuleBody(css);
 
     expect(topBarRule).not.toBeNull();
     expect(topBarRule).not.toMatch(/sticky/);

@@ -194,6 +194,16 @@ function fixture(settings = {}) {
   };
 }
 
+test("decrypts a credential produced before the explicit tag-length option", () => {
+  const { security } = fixture();
+  const legacy = "0yQVdsPd-9hwrLgo.dAGGfH3n0T30EXT6Vy43yA.zKKmyHwCy7ViuBlDakyR8T0";
+
+  assert.equal(
+    security.decryptCredential(legacy, "ab".repeat(32), "legacy-test-context"),
+    "legacy-test-token",
+  );
+});
+
 test("credentials reject tampering, different users, origins, and keys", () => {
   const { security } = fixture();
   const context = "calendar:student-1:https://preview.example.com";
@@ -211,6 +221,17 @@ test("credentials reject tampering, different users, origins, and keys", () => {
     "secret-token",
   );
   assert.ok(!encrypted.includes("secret-token"));
+  const [iv, tag, ciphertext] = encrypted.split(".");
+  const shortTag = Buffer.from(tag, "base64url")
+    .subarray(0, 12)
+    .toString("base64url");
+  assert.throws(() =>
+    security.decryptCredential(
+      [iv, shortTag, ciphertext].join("."),
+      config.CALENDAR_TOKEN_ENCRYPTION_KEY,
+      context,
+    ),
+  );
   assert.throws(() =>
     security.decryptCredential(encrypted, "cd".repeat(32), context),
   );

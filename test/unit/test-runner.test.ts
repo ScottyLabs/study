@@ -20,7 +20,9 @@ function runAllTests(unitFails: boolean, ...args: string[]) {
   writeFileSync(
     join(directory, "pnpm"),
     '#!/usr/bin/env bash\nprintf "%s\\0" "$@" >> "$TEST_COMMAND_LOG"\n' +
-      'if [ "$2" = "test:unit" ] && [ "$FAIL_UNIT" = "1" ]; then exit 7; fi\n',
+      'if [ "$2" = "test:unit" ] && [ "$FAIL_UNIT" = "1" ]; then exit 7; fi\n' +
+      'if [ "$2" = "test:unit" ]; then count=147; else count=7; fi\n' +
+      'printf "\\033[2m Tests \\033[0m\\033[32m%s passed\\033[0m (%s)\\n" "$count" "$count"\n',
     { mode: 0o755 },
   );
   const result = spawnSync("bash", ["test/run-all-tests.sh", ...args], {
@@ -45,6 +47,13 @@ describe("test runner", () => {
       "run", "test:unit", "--bail=1",
       "run", "test:integration", "--bail=1",
     ]);
+  });
+
+  it("reports counts from colored Vitest output", () => {
+    const { result } = runAllTests(false);
+
+    expect(result.stdout).toContain("Unit tests:        PASSED (147/147)");
+    expect(result.stdout).toContain("Integration tests: PASSED (7/7)");
   });
 
   it("does not run integration tests after a unit failure", () => {

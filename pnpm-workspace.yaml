@@ -1,3 +1,5 @@
+pmOnFail: ignore
+minimumReleaseAgeStrict: true
 allowBuilds:
   '@prisma/client': false
   '@prisma/engines': false

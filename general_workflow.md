@@ -115,50 +115,20 @@ Fix the code (or, occasionally, the test when the test is genuinely incorrect) u
 
 ### Running the automated tests locally
 
-The test commands run inside the devenv environment. In one terminal, start the
-local PostgreSQL service and leave it running:
+Use the [development guide](docs/development.md) to set up Nix, OpenBao,
+Pitchfork, and the local database. From `nix develop`, run:
 
 ```bash
-devenv up
+pnpm run test:unit
+pnpm run test:integration
 ```
 
-In a second terminal, open the development shell and prepare the database:
-
-```bash
-devenv shell
-npm ci
-migrate
-```
-
-Run the unit tests first:
-
-```bash
-npm test
-```
-
-Then run the PostgreSQL integration tests against a temporary, disposable database:
-
-```bash
-npm run test:integration
-```
-
-Or run both suites, with integration skipped if unit tests fail and a final
-combined summary:
-
-```bash
-npm run test:all
-```
-
-The runner creates, migrates, and destroys the test database. To use an
-existing dedicated test database, pass its connection string only for the
-command: `DATABASE_URL_TEST="postgresql://.../dedicated_test_database" npm run test:integration`.
-It must differ from `DATABASE_URL`; never use a development,
-shared, or production database.
-
-To stop any suite after its first failure, append `-- --bail=1`, such as
-`npm run test:unit -- --bail=1`, `npm run test:integration -- --bail=1`, or
-`npm run test:all -- --bail=1`. The first `--` passes the Vitest flag through
-npm.
+Alternatively, `pnpm run test:all` runs both suites and skips integration when
+unit tests fail. The integration runner creates and destroys a disposable
+PostgreSQL database unless `DATABASE_URL_TEST` is set to a dedicated test
+database. Never use a development, shared, or production database for tests.
+To stop on the first failure, append `--bail=1`, for example
+`pnpm run test:unit --bail=1`.
 
 ### 9. Test different screen sizes
 
@@ -229,13 +199,14 @@ events, not ordinary pushes: unit tests run first, followed by integration tests
 only if unit tests pass. Pushing further commits to the open PR updates it and
 runs the workflow again.
 
-Kennel independently builds and deploys an open PR preview. Monitor its
-`kennel/build` and `kennel/deploy` statuses on the latest commit; once it is
-healthy, Kennel comments with the preview URL.
+Nixbot and the shared CI workflow run additional platform checks. Kennel deploys
+a PR preview from the built artifact; inspect the latest commit's statuses and
+preview before requesting review. A preview comment depends on the platform's
+configuration and may not appear even when a preview exists.
 
 ### 12. Test on the development app
 
-Kennel comments the deployment URL on the pull request, in the form `study-web-pr-<number>.scottylabs.net`. Test the feature there thoroughly, including on multiple screen sizes.
+Find the preview URL in the deployment status or PR comment. Test the feature there thoroughly, including on multiple screen sizes.
 
 Each branch gets its own PostgreSQL database, provisioned by kennel and migrated when the service starts, making it closer to production than your local environment. It can reveal issues that local testing misses, such as changed environment variables or authentication configuration.
 

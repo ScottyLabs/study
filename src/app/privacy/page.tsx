@@ -134,7 +134,7 @@ export default function PrivacyPage() {
 
           {/* Data Storage & Protection */}
           <div className="privacy-section">
-            <h2 className="privacy-section-title">Data Storage & Protection</h2>
+            <h2 className="privacy-section-title">Data Storage &amp; Protection</h2>
 
             <p>
               We use reasonable industry security measures to protect stored
@@ -157,7 +157,7 @@ export default function PrivacyPage() {
 
           {/* Data Retention & Deletion */}
           <div className="privacy-section">
-            <h2 className="privacy-section-title">Data Retention & Deletion</h2>
+            <h2 className="privacy-section-title">Data Retention &amp; Deletion</h2>
 
             <h3 className="font-semibold">How Long We Retain Data</h3>
             <p className="mt-2">
