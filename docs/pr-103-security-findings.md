@@ -1,5 +1,39 @@
 # Shared CI findings review
 
+## Current Kennel lock and remaining findings (December 30)
+
+After OIDC was merged and the compatible pnpm refresh was committed, OSV
+Scanner 2.7.0 reported three moderate matches in the actual Kennel lock:
+glob 10.5.0 GHSA-3g3m-2fjr-6pw4, minimatch 9.0.9 GHSA-c859-jr93-m5j4,
+and minimatch 9.0.9 GHSA-g3hv-75wg-m249. Better Auth is no longer in the lock.
+The three conditions involve canceled filesystem walks continuing, escaped
+patterns matching incorrectly, and high CPU or memory use for particular
+attacker-supplied patterns. OSV's ratings do not establish exploitability in
+Study. No direct Study import of glob or minimatch was found. In the inspected
+dependencies, Sucrase's glob call is in its CLI and the gaxios runtime does
+not import rimraf; glob does set the minimatch optimization level involved in
+one advisory. These observations do not prove every possible execution path or
+what a deployed artifact contains.
+
+The common affected package paths are Tailwind -> Sucrase 3.35.0 -> glob 10,
+and Google libraries -> gaxios 7.1.3 -> rimraf 5 -> glob 10. A disposable
+pnpm lock-only refresh of Sucrase to 3.35.1 and gaxios to 7.3.1 removes both
+paths and reduces the OSV result from three matches to zero. Sucrase 3.35.1
+uses tinyglobby instead of glob; gaxios 7.3.1 no longer depends on rimraf.
+These are within existing parent version ranges; the prototype did not change
+the project manifest, Prisma version, build-script policy, or release-age
+exceptions. No override was required. The prototype's frozen install, 201
+unit tests, 12 integration tests, typecheck and placeholder production build
+passed. Tests mock Google Calendar, so real Calendar behavior, the Linux Nix
+package, and Forgejo checks remain to be verified. This is a candidate for the
+lead's decision, not an applied change or a risk acceptance.
+
+For comparison, a disposable update of both direct Google libraries to
+google-auth-library 11.4.1 and googleapis 191.0.0 plus Sucrase also yielded
+zero matches and passed the same automated checks, but changes major versions.
+The smaller compatible lock refresh should be considered first. Previous
+snapshots below are historical and do not describe the current Kennel lock.
+
 ## Remaining glob/minimatch findings after compatible refresh (December 29)
 
 Main commit `e93531b` has been merged into Kennel. Fresh OSV Scanner 2.7.0
@@ -271,7 +305,7 @@ risk rating; the advisory database can change between runs.
    middleware. This does not prove all request paths or deployed behavior are
    safe. The advisory lists 4.13.16 as a fix for this finding, not necessarily
    for all 15 Hono matches. See the focused Hono investigation below.
-2. **High review priority, scope unresolved - Better Auth.** The project uses
+1. **High review priority, scope unresolved - Better Auth.** The project uses
    generic OAuth and cookie-backed state. The 14 matches need feature-by-feature
    review. Two critical-scored findings have documented prerequisites not seen
    in the checked-in plugin configuration: [GHSA-965c-763c-88jm](https://github.com/advisories/GHSA-965c-763c-88jm)
@@ -282,26 +316,26 @@ risk rating; the advisory database can change between runs.
    the checked-in generic OAuth configuration specifies PKCE; verify the actual
    provider behavior before deciding applicability. No upgrade or replacement is
    approved by this review.
-3. **Critical advisory, deployment condition not established - Vite.**
+1. **Critical advisory, deployment condition not established - Vite.**
    [GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7)
    concerns a Vite development server deliberately exposed to a network. Study
    runs Next for its app and uses Vite through Vitest; the checked-in scripts do
    not establish such an exposed Vite server. The clean-install production graph
    query did not return Vite; that does not prove the deployed artifact's content.
    Avoid exposing an affected Vite dev server while investigating.
-4. **Critical advisory, Windows-specific - cross-spawn.**
+1. **Critical advisory, Windows-specific - cross-spawn.**
    [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m)
    concerns Windows batch-file execution. The selected workflow uses WSL2 for
    Windows and Linux for deployment, but any native Windows tool use and all
    affected dependency paths still need review. A production-graph query returned
    cross-spawn through other packages; it does not prove that affected code runs.
-5. **Critical advisory, applicability unconfirmed - form-data.** The production
+1. **Critical advisory, applicability unconfirmed - form-data.** The production
    dependency graph contains form-data 4.0.1 through Axios. Study's direct Axios
    use observed in the repository is a fixed course-list GET, not multipart
    submission. [GHSA-fjxv-7rqg-78g4](https://github.com/advisories/GHSA-fjxv-7rqg-78g4)
    has additional preconditions; other transitive use and the deployed artifact
    have not been fully verified. A package match alone is not proof of exposure.
-6. **Other production-graph matches need review.** Axios is directly used for
+1. **Other production-graph matches need review.** Axios is directly used for
    course data; DOMPurify and fflate appear through PostHog; and other packages
    appear through authentication, Google APIs, styling, and telemetry. The
    installed PostHog package contains code that uses DOMPurify to sanitize
@@ -652,7 +686,7 @@ Found in the local production dependency graph; immediate parent(s): posthog-js.
 | [GHSA-crv5-9vww-q3g8](https://osv.dev/GHSA-crv5-9vww-q3g8) | 6.8 | 3.4.0 | DOMPurify has a SAFE_FOR_TEMPLATES bypass in RETURN_DOM mode |
 | [GHSA-gvmj-g25r-r7wr](https://osv.dev/GHSA-gvmj-g25r-r7wr) | 2.0 | 3.4.8 | DOMPurify: SAFE_FOR_TEMPLATES bypass - template expressions survive sanitization inside <template> content when using DOM output modes |
 | [GHSA-h7mw-gpvr-xq4m](https://osv.dev/GHSA-h7mw-gpvr-xq4m) | 6.0 | 3.4.0 | DOMPurify: FORBID_TAGS bypassed by function-based ADD_TAGS predicate (asymmetry with FORBID_ATTR fix) |
-| [GHSA-h8r8-wccr-v5f2](https://osv.dev/GHSA-h8r8-wccr-v5f2) | 6.9 | 3.3.2 | DOMPurify is vulnerable to mutation-XSS via Re-Contextualization  |
+| [GHSA-h8r8-wccr-v5f2](https://osv.dev/GHSA-h8r8-wccr-v5f2) | 6.9 | 3.3.2 | DOMPurify is vulnerable to mutation-XSS via Re-Contextualization |
 | [GHSA-hpcv-96wg-7vj8](https://osv.dev/GHSA-hpcv-96wg-7vj8) | 6.1 | 3.4.6 | DOMPurify: Cross-realm IN_PLACE sanitization leaves executable markup intact via realm-bound `instanceof` checks |
 | [GHSA-hrxw-jjj6-2g2j](https://osv.dev/GHSA-hrxw-jjj6-2g2j) | 7.6 | 3.5.0 | DOMPurify SAFE_FOR_TEMPLATES bypass: nested <form> makes a template expression reassemble when sanitized output is reparsed |
 | [GHSA-mrv2-3pqr-j5jr](https://osv.dev/GHSA-mrv2-3pqr-j5jr) | 2.3 | 3.4.17 | DOMPurify IN_PLACE: hook that removes a parent or sibling leaves the detached subtree's event handlers armed (incomplete fix for GHSA-p98j-92pf-mc4p) |
@@ -742,7 +776,7 @@ Found in the local production dependency graph; immediate parent(s): glob.
 
 | Advisory | Scanner CVSS | Reported fixed version | Scanner summary |
 | --- | --- | --- | --- |
-| [GHSA-23c5-xmqv-rm74](https://osv.dev/GHSA-23c5-xmqv-rm74) | 7.5 | 9.0.7 | minimatch ReDoS: nested *() extglobs generate catastrophically backtracking regular expressions |
+| [GHSA-23c5-xmqv-rm74](https://osv.dev/GHSA-23c5-xmqv-rm74) | 7.5 | 9.0.7 | minimatch ReDoS: nested \*() extglobs generate catastrophically backtracking regular expressions |
 | [GHSA-3ppc-4f35-3m26](https://osv.dev/GHSA-3ppc-4f35-3m26) | 8.7 | 9.0.6 | minimatch has a ReDoS via repeated wildcards with non-matching literal in pattern |
 | [GHSA-7r86-cg39-jmmj](https://osv.dev/GHSA-7r86-cg39-jmmj) | 7.5 | 9.0.7 | minimatch has ReDoS: matchOne() combinatorial backtracking via multiple non-adjacent GLOBSTAR segments |
 | [GHSA-c859-jr93-m5j4](https://osv.dev/GHSA-c859-jr93-m5j4) | 5.4 | 11.0.8 | minimatch: minimatch.escape() output matches more or less than the literal input |

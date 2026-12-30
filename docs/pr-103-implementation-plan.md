@@ -2825,14 +2825,29 @@ that was an earlier snapshot and is not applied to this branch. Reassess its
 current result and agree on dependency changes and the remaining findings
 before treating the shared security check as passing.
 
-After the merge, a fresh disposable targeted refresh of the same dependency
-families reduced the current scan from 50 to three matches, without changing
-`package.json` or Prisma 5.16.1. The remaining moderate findings are glob
+The lead directed that this pnpm-only refresh belong on the Kennel branch,
+because main still uses npm. The tested targeted refresh was transferred here
+and the temporary branch from main was discarded. The refresh reduced the
+prototype scan from 50 to three matches without changing `package.json`, Prisma
+5.16.1, or the reviewed pnpm script and release-age policy. A frozen pnpm
+install, 193 unit tests, 12 integration tests, typechecking and production
+build passed against the prototype on main. Repeat verification against this
+branch and its actual Kennel package. The remaining moderate findings are glob
 10.5.0 (GHSA-3g3m-2fjr-6pw4) and minimatch 9.0.9
-(GHSA-c859-jr93-m5j4 and GHSA-g3hv-75wg-m249). This is research, not a
-change to the branch or a risk-acceptance decision. Recheck the actual
-dependency paths and update, test and build the final lock before relying on
-the prototype. The OSV check is expected to fail on unsuppressed matches.
+(GHSA-c859-jr93-m5j4 and GHSA-g3hv-75wg-m249). Investigate the actual
+dependency paths and available fixes; no risk acceptance has been decided.
+The OSV check is expected to fail on unsuppressed matches.
+
+**Follow-up investigation:** the committed Kennel lock scanned with three
+moderate glob/minimatch findings. A newer disposable lock-only prototype
+updates Sucrase 3.35.0 -> 3.35.1 and gaxios 7.1.3 -> 7.3.1 within their
+existing version ranges. It removes both affected glob paths and scans with
+zero OSV matches, without changing the manifest or policy and without an
+override. Frozen install, 201 unit tests, 12 integration tests, typecheck and
+placeholder production build passed in the prototype. Ask the lead before
+applying it; real Google Calendar behavior and the Linux Nix package still need
+verification. See [the security review](pr-103-security-findings.md) for
+advisory conditions, dependency paths and limits of the evidence.
 
 The unrestricted Semgrep scan reported two mutable action-reference warnings in
 the test workflow and five internal/partial parsing errors. The shared Kennel
