@@ -31,7 +31,7 @@ vi.mock("~/lib/auth-client", () => ({
   }),
 }));
 vi.mock("react-redux", () => ({ useDispatch: () => vi.fn() }));
-vi.mock("posthog-js/react", () => ({ usePostHog: () => ({ capture: vi.fn() }) }));
+vi.mock("~/lib/analytics", () => ({ usePostHog: () => ({ capture: vi.fn() }) }));
 vi.mock("~/features/groups/hooks/useStudyGroups", () => ({
   useStudyGroups: () => [group],
 }));

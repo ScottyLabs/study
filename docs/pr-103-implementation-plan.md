@@ -1235,19 +1235,108 @@ diff.
 
 ## Workstream 8: authentication follow-up
 
-**Status, December 29: investigation in progress on `investigate-better-auth`,
-branched from `origin/main` at `e93531b`; no update or replacement is approved.**
+**Secret-name decision:** the lead provisioned a new `AUTH_SECRET` in OpenBao
+for dev, preview and production; Study has no staging environment. Update the
+application, secrets declaration, tests and build placeholders to require only
+`AUTH_SECRET`, without a fallback. Leave the existing OpenBao secret untouched
+for the live Better Auth deployment and rollback. Carry the renamed placeholder
+into the separate Kennel branch when the authentication changes are integrated.
+
+**Latest lead direction:** preserve the previous seven-day session renewal for
+active users; the lead confirmed sign-out and back in, profile updates, group
+creation and Google Calendar event creation work locally. Investigate the
+PostHog initialization error seen during group creation. The lead wants a real
+new-user sign-in test before a PR but has not authorized removing their local
+user; do not delete or reset that user without explicit instruction. Review
+authentication security, verify the now-mature PostHog version in the Kennel
+lock, complete verification and documentation, and do not open a PR yet.
+
+**Lead direction:** investigate the `openid-client` and Ricochet approach first;
+if it works without complex workarounds, implement it and verify it fully. Stop
+and reassess with the lead if it proves unsuitable. Further Better Auth
+upgrade research is deferred. Preserve existing user data and use disposable
+databases for experiments. A one-time sign-out is acceptable. Account mapping,
+session behavior and rollback require further verification. The lead chose to
+retain the existing account tables and Keycloak
+identity links as the initial design and accepts a one-time sign-in. A synthetic
+`openid-client`/Ricochet relay test passed, followed by a real local Keycloak
+sign-in confirmed by the lead. Implement the integration using existing account
+links and preserving the tables. Verify sessions, existing/new users, access
+controls, rollback, automated tests and local signed-in flows before a PR.
+Work in progress: Study now uses `openid-client` and retains the existing
+Keycloak account table; Better Auth has been removed from the npm dependency
+graph. New cookies require users to sign in once. The implementation renews
+active seven-day sessions, signs short-lived flow cookies with `AUTH_SECRET`,
+and preserves old account/session records for rollback.
+Focused and database-backed tests passed, including existing account mapping,
+group continuity and sign-out. After the secret rename, the broader suite passed (180 unit and ten
+integration tests), TypeScript passed, and a production build passed with test
+environment values. A fresh OSV npm-lock scan found the three already-known
+glob/minimatch matches and no Better Auth matches. The lead's real application
+lockfile review, Kennel pnpm/Nix validation, and Forgejo CI remain outstanding;
+do not merge yet. The lead subsequently confirmed real
+local Study sign-in works and their course list remains.
+The lead's initial real local sign-in reached the app callback but failed; the
+callback originally logged no diagnostic category. Added token-free failure
+stage logging; the lead's retry identified `email_unverified`. Both the ID
+token and UserInfo explicitly set `email_verified` to false. The lead chose to
+allow existing linked users and new users to sign in while recording the email
+as unverified; do not link an existing account by email alone. The subsequent
+real local sign-in and existing course list worked; other local flows and data
+continuity still need verification. Study uses email for
+blocking, so review the implications of relying on Keycloak's unverified email.
+
+**Latest verification:** seven-day active-session renewal is implemented and
+has automated expiry, renewal and logout tests. The lead confirmed the PostHog
+error no longer appears after the optional analytics initialization fix. The
+lead reports ScottyLabs sign-in uses university SSO and email addresses cannot
+be changed, so they do not consider the unverified-email concern material; that
+identity-policy assurance has not been independently verified. The strict pnpm
+release-age refresh succeeded in a disposable combined Kennel/auth copy and
+selected PostHog 1.467.14 without exceptions. A frozen pnpm install, Prisma
+generation and its tests passed (177 unit and ten integration) when run with
+the GNU tools used by the package; the initial macOS-tool run failed two known
+packaged-server tests because BSD `cp` differs. The combined Linux x86-64 Nix
+service package also built in Docker emulation with Nix sandboxing and syscall
+filtering disabled; it was not deployed or runtime-tested. The pnpm lock scan
+still reports 49 package/advisory matches due to older resolved dependencies.
+A disposable fresh-lock experiment reduced this to the same three glob and
+minimatch matches as npm, but also changed many direct resolved versions,
+including Prisma 5.16.1 to 5.22.0; this may conflict with pinned Nix engines.
+It has not been applied, approved, or built. The age-compliant lock has not yet
+been applied to the Kennel branch. A narrower disposable pnpm refresh of the
+flagged indirect dependencies kept the manifest and Prisma 5.16.1 unchanged,
+reduced the scan to three glob/minimatch matches, passed strict release-age and
+frozen install, and passed 177 unit and ten integration tests using GNU tools.
+This targeted lock has not been applied or Nix-built. Choose a focused refresh
+plan before using either prototype. The required real
+new-user sign-in test remains pending the lead's explicit instruction; do not
+remove their local database user without it. Do not open a PR yet.
+
+OpenBao checks resolved `AUTH_SECRET` in dev, preview and production without
+printing its value; all three values had the expected 64-character hexadecimal
+format, and test cookies were signed and verified using each profile's secret
+without displaying it. This verifies format and operation, not randomness. The current npm Nix dependency
+hash was recomputed after the package-lock change. The lead re-entered the
+development shell and confirmed sign-out and sign-in with `AUTH_SECRET` work.
+The secret rename in the separate Kennel branch and its actual package/check
+verification remain outstanding.
+The current npm-based x86-64 Linux Nix package built successfully under Docker
+emulation with sandboxing and syscall filtering disabled. Prisma emitted its
+OpenSSL detection warning during static page generation; this does not establish
+packaged runtime behavior. Runtime and deployment verification are still needed.
+
+**Status: OIDC implementation in progress on `investigate-better-auth`, rebased
+onto `origin/main` at `36b9607`; real local sign-in and the existing course
+list were confirmed.**
 The Kennel work remains committed separately on `research-kennel-migration` at
 `ac2e323`. See [the authentication investigation](better-auth-investigation.md)
 for current advisory results, tested update candidates, replacement options,
 unresolved questions, and the proposed verification before implementation.
 
-Better Auth,
-Keycloak, session tables, and behavior remain in place during the Next, Zod,
-and Kennel work. This workstream investigates the package and relevant
-advisories, then presents the lead with evidence and options to keep/update or
-replace it. Any library update, replacement, or database migration requires a
-lead-approved plan and tests. Do not preselect an architecture in the Zod PR.
+The lead approved the OIDC implementation with Keycloak, Ricochet and the
+existing account tables. See the investigation for prior alternatives and
+evidence; remaining behavioral decisions still require the lead's input.
 
 ## Decision and evidence log
 

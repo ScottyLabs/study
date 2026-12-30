@@ -30,7 +30,7 @@ vi.mock("~/lib/hooks", () => ({
   useAppDispatch: () => vi.fn(),
   useAppSelector: () => undefined,
 }));
-vi.mock("posthog-js/react", () => ({ usePostHog: () => ({ capture: vi.fn() }) }));
+vi.mock("~/lib/analytics", () => ({ usePostHog: () => ({ capture: vi.fn() }) }));
 vi.mock("~/features/groups/hooks/useStudyGroups", () => ({
   useStudyGroups: () => [group],
 }));

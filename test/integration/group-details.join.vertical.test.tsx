@@ -31,7 +31,7 @@ vi.mock("~/server/eligibility/service", () => ({
   getUserEligibility: vi.fn(async () => "ELIGIBLE"),
 }));
 vi.mock("react-redux", () => ({ useDispatch: () => vi.fn() }));
-vi.mock("posthog-js/react", () => ({ usePostHog: () => ({ capture: vi.fn() }) }));
+vi.mock("~/lib/analytics", () => ({ usePostHog: () => ({ capture: vi.fn() }) }));
 vi.mock("~/helpers/calendar_helper", () => ({
   addToCal: vi.fn(async () => "calendar-event-from-ui"),
   deleteFromCal: vi.fn(async () => true),

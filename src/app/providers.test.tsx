@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import posthog from "posthog-js";
-import { usePostHog } from "posthog-js/react";
+import { usePostHog } from "~/lib/analytics";
 import { expect, it, vi } from "vitest";
 
 import { PostHogProvider } from "./providers";
@@ -8,7 +8,7 @@ import { PostHogProvider } from "./providers";
 function AnalyticsConsumer() {
   const client = usePostHog();
   return (
-    <button onClick={() => client.capture("group_clicked", { group: "test" })}>
+    <button onClick={() => client?.capture("group_clicked", { group: "test" })}>
       Capture event
     </button>
   );
@@ -42,10 +42,13 @@ it("renders children without initializing analytics when no key is configured", 
 
   render(
     <PostHogProvider>
-      <span>Study</span>
+      <><span>Study</span><AnalyticsConsumer /></>
     </PostHogProvider>,
   );
 
   expect(screen.getByText("Study")).toBeVisible();
   expect(init).not.toHaveBeenCalled();
+  const capture = vi.spyOn(posthog, "capture");
+  fireEvent.click(screen.getByRole("button", { name: "Capture event" }));
+  expect(capture).not.toHaveBeenCalled();
 });

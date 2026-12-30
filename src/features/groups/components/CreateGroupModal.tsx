@@ -5,7 +5,7 @@ import { setIsCreateGroupModalOpen } from "~/lib/features/uiSlice";
 import React, { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { useUser } from "~/lib/auth-client";
-import { usePostHog } from "posthog-js/react";
+import { usePostHog } from "~/lib/analytics";
 import {
   addToCal,
   setupGoogleApi,
@@ -117,7 +117,7 @@ export default function CreateGroupModal() {
       return;
     }
 
-    posthog.capture("group_created", {
+    posthog?.capture("group_created", {
       group: {
         id: group.id,
         course,

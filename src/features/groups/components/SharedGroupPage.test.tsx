@@ -25,7 +25,7 @@ vi.mock("~/lib/auth-client", () => ({
   useUser: () => ({ user: mocks.sessionReady ? user : null }),
 }));
 vi.mock("react-redux", () => ({ useDispatch: () => vi.fn() }));
-vi.mock("posthog-js/react", () => ({
+vi.mock("~/lib/analytics", () => ({
   usePostHog: () => ({ capture: mocks.capture }),
 }));
 vi.mock("~/helpers/calendar_helper", () => ({

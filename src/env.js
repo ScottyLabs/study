@@ -24,8 +24,7 @@ const envSchema = z.object({
   AUTH_CLIENT_SECRET: z.string().min(1),
   AUTH_JWKS_URI: z.string().url(),
   OAUTH_RELAY_URL: z.string().url(),
-  BETTER_AUTH_SECRET: z.string(),
-  BETTER_AUTH_URL: z.string().url(), // https://www.better-auth.com/docs/installation#set-environment-variables
+  AUTH_SECRET: z.string().min(1),
   DATABASE_URL: z.string(),
   CALENDAR_CLIENT_ID: z.string().min(1).optional(),
   CALENDAR_CLIENT_SECRET: z.string().min(1).optional(),
@@ -53,7 +52,6 @@ const hasOIDCClient = [process.env.OIDC_CLIENT_ID, process.env.OIDC_CLIENT_SECRE
 // kennel and governance supply these under their own names
 const env = envSchema.parse({
   SERVER_URL: process.env.APP_URL,
-  BETTER_AUTH_URL: process.env.APP_URL,
   SERVER_PORT: process.env.PORT,
   AUTH_ISSUER: realm,
   AUTH_JWKS_URI: `${realm}/protocol/openid-connect/certs`,

@@ -18,7 +18,7 @@ vi.mock("~/lib/auth-client", () => ({
     },
   }),
 }));
-vi.mock("posthog-js/react", () => ({
+vi.mock("~/lib/analytics", () => ({
   usePostHog: () => ({ capture: mocks.capture }),
 }));
 vi.mock("~/helpers/calendar_helper", () => ({

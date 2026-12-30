@@ -123,7 +123,7 @@
               ];
             };
 
-            npmDepsHash = "sha256-kB+A+hfNgHutMeUK9L/ewCyfZ+BK+Edg6900ygD+yyo=";
+            npmDepsHash = "sha256-5/NxGh7fcI9nti5SMgM49DSmTq/t8H6jFjzhcYmmTys=";
 
             inherit nodejs;
             nativeBuildInputs = [ pkgs.makeWrapper ];
@@ -134,7 +134,6 @@
 
               # next build won't work without dummy env variables, unable to find way to fix this....
               SERVER_URL = "http://localhost:3000";
-              BETTER_AUTH_URL = "http://localhost:3000";
               OAUTH_RELAY_URL = "http://localhost:3000/api/auth/callback";
               KEYCLOAK_URL = "http://localhost:8080";
               KEYCLOAK_REALM = "build";
@@ -143,7 +142,7 @@
               PROJECT_ADMIN_GROUP = "build";
               ALLOWED_ORIGINS_REGEX = "^$";
               DATABASE_URL = "postgresql://localhost:5432/build";
-              BETTER_AUTH_SECRET = "build";
+              AUTH_SECRET = "build-placeholder-not-a-runtime-secret";
 
               # We need to find a general way to handle these kind of env vars, prolly hide them behind the backend
               NEXT_PUBLIC_POSTHOG_KEY = "phc_IJNs9U2sDlLIoQgfTC5sq2sCSXL4HB0Er9AmGG0Aoqi"; # gitleaks:allow

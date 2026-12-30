@@ -6,7 +6,6 @@ import { typescriptLoader } from "../load-typescript.mjs";
 
 const baseEnvironment = {
   SERVER_URL: "https://preview.example.com",
-  BETTER_AUTH_URL: "https://preview.example.com",
   ADMIN_GROUP: "study-admins",
   ALLOWED_ORIGINS_REGEX: "^https://preview\\.example\\.com$",
   AUTH_ISSUER: "https://keycloak.example.com/realms/study",
@@ -14,7 +13,7 @@ const baseEnvironment = {
   AUTH_CLIENT_SECRET: "keycloak-secret",
   AUTH_JWKS_URI: "https://keycloak.example.com/realms/study/certs",
   OAUTH_RELAY_URL: "https://relay.example.com/oauth2/callback",
-  BETTER_AUTH_SECRET: "test-secret",
+  AUTH_SECRET: "test-secret",
   DATABASE_URL: "postgresql://localhost/study",
   NEXT_PUBLIC_CALENDAR_CLIENT_ID: "existing-client.apps.googleusercontent.com",
   NEXT_PUBLIC_CALENDAR_API_KEY: "existing-api-key",
@@ -75,6 +74,11 @@ test("environment defaults and port coercion remain stable", () => {
   assert.throws(() => readEnvironment({ SERVER_PORT: "not-a-number" }));
 });
 
+test("the OIDC signing secret must be present and nonempty", () => {
+  assert.throws(() => readEnvironment({ AUTH_SECRET: undefined }), /AUTH_SECRET/);
+  assert.throws(() => readEnvironment({ AUTH_SECRET: "" }), /AUTH_SECRET/);
+});
+
 test("surrounding whitespace is trimmed from validated environment URLs", () => {
   const envValues = {
     ...baseEnvironment,
@@ -82,10 +86,8 @@ test("surrounding whitespace is trimmed from validated environment URLs", () => 
     OAUTH_RELAY_URL: " https://relay.example.com/oauth2/callback ",
   };
   delete envValues.SERVER_URL;
-  delete envValues.BETTER_AUTH_URL;
   const load = typescriptLoader({}, { process: { env: envValues } });
   const env = load("src/env.js").env;
   assert.equal(env.SERVER_URL, "https://preview.example.com");
-  assert.equal(env.BETTER_AUTH_URL, "https://preview.example.com");
   assert.equal(env.OAUTH_RELAY_URL, "https://relay.example.com/oauth2/callback");
 });

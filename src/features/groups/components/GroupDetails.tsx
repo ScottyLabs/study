@@ -41,7 +41,7 @@ interface Props {
   details: StudyGroup;
   updateJoinedGroups: React.Dispatch<React.SetStateAction<string[] | null>>;
 }
-import { usePostHog } from "posthog-js/react";
+import { usePostHog } from "~/lib/analytics";
 
 const GroupDetails = ({
   onClick,
@@ -164,7 +164,7 @@ const GroupDetails = ({
         return;
       }
       toast.success("Joined group");
-      posthog.capture("group_joined", { group: currentDetails });
+      posthog?.capture("group_joined", { group: currentDetails });
 
       joinedSetState(!joinedState);
       updateJoinedGroups((prev) => {
@@ -192,7 +192,7 @@ const GroupDetails = ({
         if (!prev) return null;
         return prev.filter((item) => item !== currentDetails.id);
       });
-      posthog.capture("group_left", { group: currentDetails });
+      posthog?.capture("group_left", { group: currentDetails });
 
       await calendarAuthPromise;
 
@@ -224,7 +224,7 @@ const GroupDetails = ({
       const onlyMember = currentDetails.participantDetails.length <= 1;
       if (onlyMember) {
         onClick();
-        posthog.capture("group_emptied", { group: currentDetails });
+        posthog?.capture("group_emptied", { group: currentDetails });
       }
     }
   };
