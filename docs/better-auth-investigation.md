@@ -183,17 +183,17 @@ not part of the PR and may be removed by the operating system.
 
 ### OIDC implementation security review (work in progress)
 
-The lead confirmed local sign-in, sign-out, profile changes, group creation and
-Calendar event creation, including sign-out and sign-in after switching to
-`AUTH_SECRET`. The account-continuity tests use a disposable database;
-the required real new-user test and deployment/rollback tests are still pending.
+The lead confirmed local sign-in, sign-out, profile changes, group creation,
+Calendar event creation, and a real new-user sign-in after explicitly requesting
+removal of the sole local development user. Account-continuity automated tests
+use a disposable database; deployment and rollback tests are still pending.
 The following are findings or conditions to resolve, not proof of exploitation:
 
 | Severity | Finding | Status or action |
 | --- | --- | --- |
 | Conditional; likelihood low under the lead's stated SSO constraints | Keycloak reports email as unverified, but Study uses email for pending blocks and as a unique user identifier. A changeable or untrusted address could misdirect blocks or cause a matching-address signup to fail. The implementation does not link existing accounts by email. | The lead reports ScottyLabs sign-in uses university SSO and addresses cannot be changed, and considers this not a concern. This operational assurance has not been independently verified; record the dependency on that identity policy. |
 | Medium, conditional | OIDC flow cookies use `AUTH_SECRET`; the environment schema requires a nonempty value but does not enforce a minimum length or verify randomness. A weak or exposed secret would undermine signed flow cookies. | The lead provisioned new secrets for dev, preview and production. Value-free checks confirmed 64-character hexadecimal formatting in all three profiles, which alone does not prove randomness. Document rotation and verify the real flow before deployment. |
-| Medium, verification gap | The new session and callback code is application-owned. The automated tests exercise account continuity, expiry, renewal, sign-out, cookie refresh, unverified email and same-origin logout, but mock the identity provider. | Complete a real new-user test (the lead has not authorized deleting the local user), session lifecycle tests, preview deployment, and rollback validation before merge. |
+| Medium, verification gap | The new session and callback code is application-owned. Automated tests exercise account continuity, expiry, renewal, sign-out, cookie refresh, unverified email and same-origin logout, but mock the identity provider. | Real local new-user sign-in succeeded. Verify the preview deployment and rollback; CI and deployment verification remain pending. |
 
 The login flow uses PKCE, nonce and state verification through `openid-client`,
 and short-lived signed HttpOnly cookies; the session token is hashed in the

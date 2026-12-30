@@ -1310,8 +1310,16 @@ reduced the scan to three glob/minimatch matches, passed strict release-age and
 frozen install, and passed 177 unit and ten integration tests using GNU tools.
 This targeted lock has not been applied or Nix-built. Choose a focused refresh
 plan before using either prototype. The required real
-new-user sign-in test remains pending the lead's explicit instruction; do not
-remove their local database user without it. Do not open a PR yet.
+new-user sign-in test was completed successfully by the lead after explicitly
+authorizing deletion of the sole local development user. The app's production
+and Forgejo/preview checks remain to be verified after the appropriate PRs.
+
+Local PostHog initialization previously failed because the development shell
+has neither `NEXT_PUBLIC_POSTHOG_KEY` nor `NEXT_PUBLIC_POSTHOG_HOST` set; the
+app now safely skips capture when no key is present. Inspection of the public
+production layout bundle confirmed the configured project key and host are
+embedded in the PostHog initialization call. This establishes frontend build
+configuration, not successful event delivery or runtime environment values.
 
 OpenBao checks resolved `AUTH_SECRET` in dev, preview and production without
 printing its value; all three values had the expected 64-character hexadecimal
