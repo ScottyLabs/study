@@ -358,7 +358,7 @@ risk rating; the advisory database can change between runs.
 
 On December 28, the [Hono maintainers' support policy](https://github.com/honojs/hono/issues/5707)
 says Hono 4 gets only security fixes through the end of April 2027 and
-recommends moving to Hono 5. The [npm version listing](https://www.npmjs.com/package/hono?activeTab=versions)
+recommends moving to Hono 5. The [npm distribution tags](https://registry.npmjs.org/-/package/hono/dist-tags)
 listed 4.13.28 under `latest-4` and 5.0.6 under `latest`. Study's `^4.12.33`
 range does not include Hono 5. These versions and advisory status need to be
 rechecked at implementation time.

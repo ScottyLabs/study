@@ -73,10 +73,11 @@ current app. Its checked-in tests do not directly exercise the new sign-in or
 user-mapping functions by name. A tailored implementation could make different
 choices and retain data until a tested cleanup, subject to the lead's approval.
 
-ScottyLabs' [Kennel feature guide](https://docs.kennel.scottylabs.org/guides/features.html)
-documents Keycloak OIDC clients, Ricochet, the service callback URL, and
-environment configuration; it does not name a required JavaScript auth
-library. Its [Tartan Vote authentication documentation](https://docs.scottylabs.org/tartan-vote/crates/voting-app/auth.html)
+ScottyLabs' [governance feature guide](https://docs.governance.scottylabs.org/features/)
+documents Keycloak OIDC clients and their environment configuration. The
+[Kennel local-development guide](https://docs.kennel.scottylabs.org/guides/local-development/)
+describes the local Ricochet relay and service callback URL. Neither names a
+required JavaScript auth library. Its [Tartan Vote authentication documentation](https://git.cmu.dev/ScottyLabs/tartan-vote/src/branch/main/docs/crates/voting-app/auth.md)
 shows another project using the same services with `axum-oidc` and
 `tower-sessions` in Rust. This is an example of an application-specific
 choice, not a Next.js package recommendation or evidence that PR #103 was

@@ -2863,8 +2863,10 @@ real Calendar behavior and the Forgejo preview remain to be verified.
 The actual `nix run .#ci` network-check command passed OSV and Semgrep but
 failed its link checker: the Kennel features guide returned 404, the Tartan
 Vote auth documentation connection failed, and the npm Hono version listing
-returned 403. Investigate valid sources or availability before considering the
-shared CI check green; do not suppress the failures without a decision.
+returned 403. The lead approved replacing those links with the governance and
+local-development guides, Tartan Vote's source guide, and the npm registry's
+distribution tags. A subsequent `nix run .#ci` passed all 294 link checks,
+OSV and Semgrep. This local result does not establish the Forgejo PR status.
 
 The unrestricted Semgrep scan reported two mutable action-reference warnings in
 the test workflow and five internal/partial parsing errors. The shared Kennel
