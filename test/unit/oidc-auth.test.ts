@@ -22,7 +22,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.grant.mockResolvedValue({ claims: () => ({ sub: "subject", email: "student@cmu.edu", email_verified: true, name: "Student", preferred_username: "student" }) });
   mocks.account.findUnique.mockResolvedValue({ userId: "existing-user" });
-  mocks.user.update.mockResolvedValue({});
+  mocks.user.update.mockResolvedValue({ andrewID: "student" });
   mocks.user.create.mockResolvedValue({ id: "new-user" });
   mocks.account.create.mockResolvedValue({});
   mocks.block.updateMany.mockResolvedValue({});
@@ -49,13 +49,13 @@ describe("OIDC sign-in", () => {
   test("rejects tampered flow cookies and preserves Keycloak's unverified status", async () => {
     const start = await beginSignIn("/");
     await expect(completeSignIn(new Request("http://localhost:3000"), `${start.cookie}x`)).rejects.toMatchObject({ stage: "flow_cookie" });
-    mocks.grant.mockResolvedValue({ claims: () => ({ sub: "subject", email: "student@cmu.edu", email_verified: false }) });
+    mocks.grant.mockResolvedValue({ claims: () => ({ sub: "subject", email: "student@cmu.edu", email_verified: false, preferred_username: "student" }) });
     await completeSignIn(new Request("http://localhost:3000"), start.cookie);
     expect(mocks.user.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ emailVerified: false }) }));
   });
   test("records unverified status for a new user", async () => {
     mocks.account.findUnique.mockResolvedValue(null);
-    mocks.grant.mockResolvedValue({ claims: () => ({ sub: "subject", email: "student@cmu.edu", email_verified: false }) });
+    mocks.grant.mockResolvedValue({ claims: () => ({ sub: "subject", email: "student@cmu.edu", email_verified: false, preferred_username: "student" }) });
     const start = await beginSignIn("/");
     await completeSignIn(new Request("http://localhost:3000"), start.cookie);
     expect(mocks.user.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ emailVerified: false }) }));
@@ -79,6 +79,20 @@ describe("OIDC sign-in", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+  test.each([undefined, "", "   "])("rejects an incomplete Andrew ID (%s) before changing users or sessions", async (username) => {
+    mocks.grant.mockResolvedValue({ claims: () => ({ sub: "subject", email: "student@cmu.edu", preferred_username: username }) });
+    const start = await beginSignIn("/");
+    await expect(completeSignIn(new Request("http://localhost:3000"), start.cookie)).rejects.toMatchObject({ stage: "identity_missing" });
+    expect(mocks.user.update).not.toHaveBeenCalled();
+    expect(mocks.user.create).not.toHaveBeenCalled();
+    expect(mocks.session.create).not.toHaveBeenCalled();
+  });
+  test.each([undefined, "", "   "])("does not replace an existing name when the claim is missing or blank (%s)", async (name) => {
+    mocks.grant.mockResolvedValue({ claims: () => ({ sub: "subject", email: "student@cmu.edu", preferred_username: "student", name }) });
+    const start = await beginSignIn("/");
+    await completeSignIn(new Request("http://localhost:3000"), start.cookie);
+    expect(mocks.user.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ name: undefined }) }));
   });
   test("restricts redirects to local paths", () => {
     expect(localPath("//evil.example")).toBe("/");

@@ -1235,6 +1235,33 @@ diff.
 
 ## Workstream 8: authentication follow-up
 
+**Authentication review, implementation approved:** the lead chose to reject
+sign-ins with missing or blank Andrew IDs. Escape LDAP filter values, reject
+ambiguous results, preserve existing names when claims are missing or blank,
+invalidate eligibility on ID changes, and guard in-flight directory checks
+against saving or returning results for the wrong ID. Add focused tests and
+run the full verification suite without modifying local user data.
+
+The LDAP search interpolates
+the Andrew ID without filter escaping. This predates the OIDC PR but is a real
+defense gap; the installed `ldapts` 8.2.0 provides `escapeFilter`. Avoid assuming
+a restrictive Andrew ID format until university-supported rules are established.
+The new OIDC sign-in also replaces a missing username with null and a missing
+name with the email, which can erase useful existing values. Empty strings need
+consideration too. Separately, when a
+nonempty Andrew ID changes, cached eligibility is keyed by user rather than the
+ID; invalidate it atomically so an old result is not reused.
+
+**Review-fix verification:** the implemented fixes escape directory filters,
+require exactly one directory result, reject missing or blank Andrew IDs,
+preserve existing names on missing/blank name claims, and invalidate cached
+eligibility when an ID changes. The database-backed race test confirmed an
+in-flight lookup for the old ID is discarded. The full suite passed (193 unit,
+12 integration), TypeScript and production build passed, and a focused Semgrep
+scan reported no findings. The existing directory lint findings remain deferred
+under the lead's earlier lint-cleanup decision. The lead confirmed real local
+sign-out and sign-in work after the fixes. Forgejo checks remain to be confirmed.
+
 **Secret-name decision:** the lead provisioned a new `AUTH_SECRET` in OpenBao
 for dev, preview and production; Study has no staging environment. Update the
 application, secrets declaration, tests and build placeholders to require only

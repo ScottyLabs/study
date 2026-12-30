@@ -9,14 +9,14 @@ const mocks = vi.hoisted(() => ({
     LOCAL_SKIP_DIRECTORY_CHECK: false,
   },
   findUnique: vi.fn(),
-  update: vi.fn(),
+  updateMany: vi.fn(),
   checkDirectoryEligibility: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("~/env", () => ({ env: mocks.env }));
 vi.mock("~/server/db", () => ({
-  db: { user: { findUnique: mocks.findUnique, update: mocks.update } },
+  db: { user: { findUnique: mocks.findUnique, updateMany: mocks.updateMany } },
 }));
 vi.mock("~/server/eligibility/directory", () => ({
   checkDirectoryEligibility: mocks.checkDirectoryEligibility,
@@ -29,10 +29,11 @@ beforeEach(() => {
   mocks.env.SERVER_URL = "http://localhost:3000";
   mocks.env.LOCAL_SKIP_DIRECTORY_CHECK = false;
   mocks.findUnique.mockReset().mockResolvedValue({
+    andrewID: "student",
     directoryEligibility: "UNCHECKED",
     directoryCheckExpiresAt: null,
   });
-  mocks.update.mockReset().mockResolvedValue({});
+  mocks.updateMany.mockReset().mockResolvedValue({ count: 1 });
   mocks.checkDirectoryEligibility.mockReset().mockResolvedValue("INELIGIBLE");
 });
 
@@ -45,7 +46,7 @@ describe("local directory check opt-in", () => {
 
       expect(await getUserEligibility("user-1", "student")).toBe("ELIGIBLE");
       expect(mocks.checkDirectoryEligibility).not.toHaveBeenCalled();
-      expect(mocks.update).not.toHaveBeenCalled();
+      expect(mocks.updateMany).not.toHaveBeenCalled();
     },
   );
 
@@ -61,7 +62,7 @@ describe("local directory check opt-in", () => {
 
     expect(await getUserEligibility("user-1", "student")).toBe("INELIGIBLE");
     expect(mocks.checkDirectoryEligibility).toHaveBeenCalledWith("student");
-    expect(mocks.update).toHaveBeenCalledOnce();
+    expect(mocks.updateMany).toHaveBeenCalledOnce();
   });
 
   test("does not grant access to a missing user or Andrew ID", async () => {
@@ -70,15 +71,29 @@ describe("local directory check opt-in", () => {
     mocks.findUnique.mockResolvedValue(null);
     expect(await getUserEligibility("missing", "student")).toBe("UNAVAILABLE");
     expect(mocks.checkDirectoryEligibility).not.toHaveBeenCalled();
-    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.updateMany).not.toHaveBeenCalled();
   });
 
   test("normal cached eligibility still applies when the opt-in is off", async () => {
     mocks.findUnique.mockResolvedValue({
+      andrewID: "student",
       directoryEligibility: "INELIGIBLE",
       directoryCheckExpiresAt: new Date(Date.now() + 60_000),
     });
     expect(await getUserEligibility("user-1", "student")).toBe("INELIGIBLE");
     expect(mocks.checkDirectoryEligibility).not.toHaveBeenCalled();
+  });
+
+  test("rejects a session whose Andrew ID no longer matches the user", async () => {
+    mocks.findUnique.mockResolvedValue({ andrewID: "new-id", directoryEligibility: "ELIGIBLE", directoryCheckExpiresAt: new Date(Date.now() + 60_000) });
+    expect(await getUserEligibility("user-1", "student")).toBe("UNAVAILABLE");
+    expect(mocks.checkDirectoryEligibility).not.toHaveBeenCalled();
+  });
+
+  test("discards a directory result if the ID changed during the lookup", async () => {
+    mocks.checkDirectoryEligibility.mockResolvedValue("ELIGIBLE");
+    mocks.updateMany.mockResolvedValue({ count: 0 });
+    expect(await getUserEligibility("user-1", "student")).toBe("UNAVAILABLE");
+    expect(mocks.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "user-1", andrewID: "student" } }));
   });
 });

@@ -1,7 +1,9 @@
 // @vitest-environment node
 import { afterAll, beforeEach, expect, test, vi } from "vitest";
 const oidcMocks = vi.hoisted(() => ({ grant: vi.fn() }));
+const directoryMocks = vi.hoisted(() => ({ lookup: vi.fn() }));
 vi.mock("server-only", () => ({}));
+vi.mock("~/server/eligibility/directory", () => ({ checkDirectoryEligibility: directoryMocks.lookup }));
 vi.mock("~/env", () => ({ env: { SERVER_URL: "http://localhost:3000", OAUTH_RELAY_URL: "http://localhost:8090/oauth2/callback", AUTH_ISSUER: "https://idp.example/realm", AUTH_CLIENT_ID: "study", AUTH_CLIENT_SECRET: "secret", AUTH_SECRET: "test-secret-for-oidc-flow-protection", PRISMA_QUERY_LOG: false, NODE_ENV: "test" } }));
 vi.mock("openid-client", () => ({
   discovery: vi.fn(async () => ({})), randomPKCECodeVerifier: () => "verifier", randomNonce: () => "nonce", randomState: () => "state", calculatePKCECodeChallenge: async () => "challenge",
@@ -9,6 +11,7 @@ vi.mock("openid-client", () => ({
 }));
 import { db } from "~/server/db";
 import { beginSignIn, completeSignIn, endSession, getSession, renewSession, SESSION_MAX_AGE } from "~/lib/oidc-auth";
+import { getUserEligibility } from "~/server/eligibility/service";
 import { resetTestDatabase, disconnectTestDatabase } from "./database";
 import { createTestUser, createTestGroup } from "./factories";
 
@@ -38,7 +41,7 @@ test("existing account signs in without losing user data, then signs out", async
 });
 
 test("existing email without a linked account is not silently taken over", async () => {
-  oidcMocks.grant.mockResolvedValue({ claims: () => ({ sub: "keycloak-subject", email: "student@cmu.edu", email_verified: false }) });
+  oidcMocks.grant.mockResolvedValue({ claims: () => ({ sub: "keycloak-subject", email: "student@cmu.edu", email_verified: false, preferred_username: "student" }) });
   await createTestUser({ id: "existing-user", email: "student@cmu.edu" });
   const flow = await beginSignIn("/");
   await expect(completeSignIn(new Request("http://localhost:3000/api/auth/callback"), flow.cookie)).rejects.toThrow();
@@ -61,4 +64,39 @@ test("an active session renews after a day, but an expired or signed-out session
   expect(await renewSession(headers)).toBeNull();
   await endSession(headers);
   expect(await renewSession(headers)).toBeNull();
+});
+
+test("missing display name preserves the profile and an unchanged ID keeps its cache", async () => {
+  await createTestUser({ id: "student", email: "student@cmu.edu", name: "Existing Name" });
+  await db.account.create({ data: { id: "account", accountId: "keycloak-subject", providerId: "keycloak", userId: "student" } });
+  oidcMocks.grant.mockResolvedValue({ claims: () => ({ sub: "keycloak-subject", email: "student@cmu.edu", preferred_username: "student", name: "  " }) });
+  const flow = await beginSignIn("/");
+  await completeSignIn(new Request("http://localhost:3000/api/auth/callback"), flow.cookie);
+  const user = await db.user.findUniqueOrThrow({ where: { id: "student" } });
+  expect(user.name).toBe("Existing Name");
+  expect(user.directoryEligibility).toBe("ELIGIBLE");
+  expect(user.directoryCheckExpiresAt).not.toBeNull();
+});
+
+test("an ID change invalidates the cache and discards a directory lookup already in progress", async () => {
+  await createTestUser({ id: "old-id", email: "student@cmu.edu", eligibility: "UNCHECKED" });
+  await db.account.create({ data: { id: "account", accountId: "keycloak-subject", providerId: "keycloak", userId: "old-id" } });
+  let startLookup!: () => void;
+  let finishLookup!: (value: "ELIGIBLE") => void;
+  const started = new Promise<void>((resolve) => { startLookup = resolve; });
+  directoryMocks.lookup.mockImplementationOnce(() => {
+    startLookup();
+    return new Promise<"ELIGIBLE">((resolve) => { finishLookup = resolve; });
+  });
+  const pending = getUserEligibility("old-id", "old-id");
+  await started;
+  const flow = await beginSignIn("/");
+  await completeSignIn(new Request("http://localhost:3000/api/auth/callback"), flow.cookie);
+  finishLookup("ELIGIBLE");
+  expect(await pending).toBe("UNAVAILABLE");
+  const user = await db.user.findUniqueOrThrow({ where: { id: "old-id" } });
+  expect(user.andrewID).toBe("student");
+  expect(user.directoryEligibility).toBe("UNCHECKED");
+  expect(user.directoryCheckedAt).toBeNull();
+  expect(user.directoryCheckExpiresAt).toBeNull();
 });

@@ -1,5 +1,5 @@
 import "server-only";
-import { Client } from "ldapts";
+import { Client, escapeFilter } from "ldapts";
 
 
 export type DirectoryCheckResult = "ELIGIBLE" | "INELIGIBLE" | "UNAVAILABLE";
@@ -20,10 +20,10 @@ export async function checkDirectoryEligibility(
   try {
     const { searchEntries } = await client.search("", {
       scope: "sub",
-      filter: `(uid=${andrewID})`,
+      filter: escapeFilter`(uid=${andrewID})`,
     });
 
-    if (!searchEntries || searchEntries.length < 1 || !searchEntries[0]) {
+    if (searchEntries?.length !== 1 || !searchEntries[0]) {
       return "UNAVAILABLE";
     }
     if (!searchEntries[0]["eduPersonPrimaryAffiliation"]) {

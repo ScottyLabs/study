@@ -66,26 +66,44 @@ export async function completeSignIn(request: Request, cookie: string | null) {
     throw new SignInFailure("token_exchange");
   }
   const claims = tokens.claims();
-  if (!claims?.sub || typeof claims.email !== "string" || !claims.email) throw new SignInFailure("identity_missing");
+  if (
+    !claims?.sub ||
+    typeof claims.email !== "string" ||
+    !claims.email ||
+    typeof claims.preferred_username !== "string" ||
+    !claims.preferred_username.trim()
+  ) throw new SignInFailure("identity_missing");
   const email = claims.email;
   const emailVerified = claims.email_verified === true;
-  const name = typeof claims.name === "string" ? claims.name : email;
-  const andrewID = typeof claims.preferred_username === "string" ? claims.preferred_username : null;
+  const name = typeof claims.name === "string" && claims.name.trim() ? claims.name : undefined;
+  const andrewID = claims.preferred_username;
   const token = randomBytes(32).toString("base64url");
   try {
     await db.$transaction(async (tx) => {
-    const account = await tx.account.findUnique({ where: { providerId_accountId: { providerId: "keycloak", accountId: claims.sub } } });
-    let userId: string;
-    if (account) {
-      userId = account.userId;
-      await tx.user.update({ where: { id: userId }, data: { email, name, andrewID, emailVerified } });
-    } else {
-      const user = await tx.user.create({ data: { id: randomUUID(), email, name, andrewID, emailVerified } });
-      userId = user.id;
-      await tx.account.create({ data: { id: randomUUID(), accountId: claims.sub, providerId: "keycloak", userId } });
-      await tx.block.updateMany({ where: { blockedEmail: email, blockedId: null }, data: { blockedId: userId } });
-    }
-    await tx.session.create({ data: { id: randomUUID(), token: hashToken(token), userId, expiresAt: new Date(Date.now() + SESSION_MAX_AGE * 1000), userAgent: request.headers.get("user-agent") } });
+      const account = await tx.account.findUnique({ where: { providerId_accountId: { providerId: "keycloak", accountId: claims.sub } } });
+      let userId: string;
+      if (account) {
+        userId = account.userId;
+        // Lock the row while comparing the ID and invalidating eligibility, so
+        // concurrent sign-ins cannot leave a result attached to the wrong ID.
+        const user = await tx.user.update({
+          where: { id: userId },
+          data: { email, name, emailVerified },
+          select: { andrewID: true },
+        });
+        if (user.andrewID !== andrewID) {
+          await tx.user.update({
+            where: { id: userId },
+            data: { andrewID, directoryEligibility: "UNCHECKED", directoryCheckedAt: null, directoryCheckExpiresAt: null },
+          });
+        }
+      } else {
+        const user = await tx.user.create({ data: { id: randomUUID(), email, name: name ?? email, andrewID, emailVerified } });
+        userId = user.id;
+        await tx.account.create({ data: { id: randomUUID(), accountId: claims.sub, providerId: "keycloak", userId } });
+        await tx.block.updateMany({ where: { blockedEmail: email, blockedId: null }, data: { blockedId: userId } });
+      }
+      await tx.session.create({ data: { id: randomUUID(), token: hashToken(token), userId, expiresAt: new Date(Date.now() + SESSION_MAX_AGE * 1000), userAgent: request.headers.get("user-agent") } });
     });
   } catch {
     throw new SignInFailure("database");
