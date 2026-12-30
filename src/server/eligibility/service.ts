@@ -2,6 +2,7 @@ import "server-only";
 
 import type { DirectoryEligibility } from "@prisma/client";
 
+import { env } from "~/env";
 import { db } from "~/server/db";
 import { checkDirectoryEligibility } from "~/server/eligibility/directory";
 
@@ -27,12 +28,22 @@ export async function getUserEligibility(
   const user = await db.user.findUnique({
     where: { id: userId },
     select: {
+      andrewID: true,
       directoryEligibility: true,
       directoryCheckExpiresAt: true,
     },
   });
 
-  if (!user) return "UNAVAILABLE";
+  if (user?.andrewID !== andrewID) return "UNAVAILABLE";
+
+  // An explicit local-development opt-in must never change cached eligibility.
+  if (
+    env.LOCAL_SKIP_DIRECTORY_CHECK &&
+    env.NODE_ENV === "development" &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(new URL(env.SERVER_URL).hostname)
+  ) {
+    return "ELIGIBLE";
+  }
 
   const now = new Date();
   if (
@@ -53,8 +64,8 @@ export async function getUserEligibility(
       ? DIRECTORY_UNAVAILABLE_TTL_MS
       : DIRECTORY_CHECK_TTL_MS;
 
-  await db.user.update({
-    where: { id: userId },
+  const saved = await db.user.updateMany({
+    where: { id: userId, andrewID },
     data: {
       directoryEligibility: eligibility,
       directoryCheckedAt: now,
@@ -62,5 +73,5 @@ export async function getUserEligibility(
     },
   });
 
-  return eligibility;
+  return saved.count === 1 ? eligibility : "UNAVAILABLE";
 }

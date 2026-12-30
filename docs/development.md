@@ -54,17 +54,21 @@ pnpm run dev
 
 The shell supplies Node and pnpm, installs dependencies on entry, resolves the
 development secrets, and installs Git hooks. Pitchfork manages the local
-PostgreSQL and Ricochet services. Run `pitchfork status`, `pitchfork logs
-postgres`, or `pitchfork stop --local` as needed. Ricochet uses the fixed port
-8090. If starting it reports that the address is already in use, inspect it with
+PostgreSQL and Ricochet services. Run `pitchfork status`, `pitchfork logs postgres`, or `pitchfork stop --local` as needed. Ricochet uses the fixed port
+8090\. If starting it reports that the address is already in use, inspect it with
 `lsof -nP -iTCP:8090 -sTCP:LISTEN` and stop the old development session only
 if you recognize it. The app's directory-based eligibility check may also
 require access to the CMU network or VPN.
 
+If the directory is unreachable, a local development session can temporarily
+skip that check with `LOCAL_SKIP_DIRECTORY_CHECK=true pnpm run dev`. Sign-in
+and an Andrew ID are still required. The bypass is limited to development with
+a loopback `APP_URL`, and does not change stored eligibility. Do not expose a
+development server using the bypass to untrusted users.
+
 The shell commands `migration`, `migrate`, and `studio` run Prisma migration
 generation, deployment of pending migrations, and Prisma Studio respectively.
-A clean frozen dependency install can be checked with `pnpm install
---frozen-lockfile`. The project's own Prisma generation runs after installation;
+A clean frozen dependency install can be checked with `pnpm install --frozen-lockfile`. The project's own Prisma generation runs after installation;
 dependency lifecycle scripts follow the reviewed policy in `pnpm-workspace.yaml`.
 
 Pnpm's strict release-age setting prevents silently adding exceptions for

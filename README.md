@@ -50,6 +50,20 @@ stop the services. Ricochet uses port 8090; if an older development session is
 already using that port, stop the old session before starting these services.
 Access to the CMU directory may require the campus network or VPN.
 
+If the CMU directory is unreachable from your computer, you can skip the
+student directory check for a local development session:
+
+```bash
+LOCAL_SKIP_DIRECTORY_CHECK=true pnpm run dev
+```
+
+This still requires a valid sign-in and an existing user with an Andrew ID.
+It bypasses the eligibility check without changing stored eligibility. The
+option only takes effect in development mode when `APP_URL` points to
+`localhost`, `127.0.0.1`, or `::1`; it does not take effect for production
+builds or deployments. Omit it to use the normal directory check. When using
+the bypass, do not expose your development server to untrusted users.
+
 ## Tests
 
 From `nix develop`, run:
@@ -129,6 +143,18 @@ skip the backup and restore and run `migrate` on the new database.
 Secrets live in OpenBao, declared in `secretspec.toml` and resolved per
 environment by profile. Kennel supplies `DATABASE_URL`, `PORT`, and `APP_URL` at
 runtime, so none of those are declared as secrets.
+
+Study signs in with ScottyLabs Keycloak through Ricochet. The existing
+`AUTH_SECRET` protects the short-lived sign-in flow cookie. Configure a separate
+random 32-byte secret in OpenBao for each environment and keep it consistent
+across that environment's running instances. Switching to this authentication
+implementation requires users to sign in again; existing account links and user
+data remain in place. Active
+sessions are renewed for seven days, with renewal at most once a day.
+
+PostHog analytics is optional locally. Without `NEXT_PUBLIC_POSTHOG_KEY`, the
+app skips analytics captures. When configured, Next.js requires public analytics
+settings at build time.
 
 Only `src/env.js` may read the environment at runtime. Next inlines any direct
 `process.env.FOO` at build time, so a value read that way in a component or

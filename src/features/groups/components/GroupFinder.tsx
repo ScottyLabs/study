@@ -8,7 +8,7 @@ import type { MultiValue } from "react-select";
 import TopFilterBar from "~/features/groups/components/FilterBar";
 import { useDispatch } from "react-redux";
 import { setIsCreateGroupModalOpen } from "~/lib/features/uiSlice";
-import { usePostHog } from "posthog-js/react";
+import { usePostHog } from "~/lib/analytics";
 
 import Card from "~/features/groups/components/Card";
 import { useStudyGroups } from "~/features/groups/hooks/useStudyGroups";
@@ -59,7 +59,7 @@ export function GroupFinder({
   const handleCardClick = (group: StudyGroup) => {
     setSelectedGroup(group.id);
     setShowDetails(group);
-    posthog.capture("group_clicked", { group: group });
+    posthog?.capture("group_clicked", { group: group });
   };
 
   const closeDetailsPopUp = () => {

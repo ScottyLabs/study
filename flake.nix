@@ -165,7 +165,6 @@
 
                   # next build won't work without dummy env variables, unable to find way to fix this....
                   SERVER_URL = "http://localhost:3000";
-                  BETTER_AUTH_URL = "http://localhost:3000";
                   OAUTH_RELAY_URL = "http://localhost:3000/api/auth/callback";
                   KEYCLOAK_URL = "http://localhost:8080";
                   KEYCLOAK_REALM = "build";
@@ -174,7 +173,7 @@
                   PROJECT_ADMIN_GROUP = "build";
                   ALLOWED_ORIGINS_REGEX = "^$";
                   DATABASE_URL = "postgresql://localhost:5432/build";
-                  BETTER_AUTH_SECRET = "build";
+                  AUTH_SECRET = "build-placeholder-not-a-runtime-secret";
 
                   # We need to find a general way to handle these kind of env vars, prolly hide them behind the backend
                   NEXT_PUBLIC_POSTHOG_KEY = "phc_IJNs9U2sDlLIoQgfTC5sq2sCSXL4HB0Er9AmGG0Aoqi"; # gitleaks:allow
@@ -249,7 +248,7 @@
                 export OIDC_CLIENT_ID=check OIDC_CLIENT_SECRET=check
                 export OAUTH_RELAY_URL=http://localhost:3000/api/auth/callback
                 export PROJECT_ADMIN_GROUP=check ALLOWED_ORIGINS_REGEX='^$'
-                export BETTER_AUTH_SECRET=check
+                export AUTH_SECRET=check
                 node_modules/.bin/prisma generate
               ''
             );

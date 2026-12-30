@@ -4,7 +4,6 @@ import { typescriptLoader } from "./load-typescript.mjs";
 
 const baseEnvironment = {
   SERVER_URL: "https://preview.example.com",
-  BETTER_AUTH_URL: "https://preview.example.com",
   ADMIN_GROUP: "study-admins",
   ALLOWED_ORIGINS_REGEX: "^https://preview\\.example\\.com$",
   AUTH_ISSUER: "https://keycloak.example.com/realms/study",
@@ -12,7 +11,7 @@ const baseEnvironment = {
   AUTH_CLIENT_SECRET: "keycloak-secret",
   AUTH_JWKS_URI: "https://keycloak.example.com/realms/study/certs",
   OAUTH_RELAY_URL: "https://relay.example.com/oauth2/callback",
-  BETTER_AUTH_SECRET: "test-secret",
+  AUTH_SECRET: "test-secret",
   DATABASE_URL: "postgresql://localhost/study",
   NEXT_PUBLIC_CALENDAR_CLIENT_ID: "existing-client.apps.googleusercontent.com",
   NEXT_PUBLIC_CALENDAR_API_KEY: "existing-api-key",

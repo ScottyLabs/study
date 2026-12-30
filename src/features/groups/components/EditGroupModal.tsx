@@ -5,7 +5,7 @@ import { setIsEditGroupModalOpen } from "~/lib/features/uiSlice";
 import React, { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { useUser } from "~/lib/auth-client";
-import { usePostHog } from "posthog-js/react";
+import { usePostHog } from "~/lib/analytics";
 import type { StudyGroup } from "~/types";
 import { GroupModalFrame } from "./GroupModalFrame";
 import { GroupModalFields } from "./GroupModalFields";
@@ -113,7 +113,7 @@ export default function EditGroupModal({ group }: EditGroupModalProps) {
         },
       },
     );
-    posthog.capture("group_edited", {
+    posthog?.capture("group_edited", {
       group: {
         id: group.id,
         title,

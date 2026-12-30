@@ -88,8 +88,7 @@ extra-trusted-public-keys = deploy-01.scottylabs.org-1:TtFRYjsx76lUXkCDvobNkTFZG
 ```
 
 Add or merge these settings in `/etc/nix/nix.conf` without removing existing
-values, then restart the daemon: macOS `sudo launchctl kickstart -k
-system/org.nixos.nix-daemon`; Linux/WSL2 `sudo systemctl restart nix-daemon`
+values, then restart the daemon: macOS `sudo launchctl kickstart -k system/org.nixos.nix-daemon`; Linux/WSL2 `sudo systemctl restart nix-daemon`
 where systemd is used. Follow the platform guide for other installations and
 check both settings with `nix config show`. They are machine setup, not commands
 to repeat every shell session. Update README and the development guide to cover
@@ -138,6 +137,15 @@ actual build. Use the restored Forgejo/nixbot runner for the real Linux checks
 once the branch is reviewable and the lead authorizes publishing it.
 
 ## Goals and decisions already made
+
+- December 29: investigate a separate local-development directory-check opt-in
+  on `local-directory-development`, based on `origin/main`. A real CMU
+  directory connection times out on the lead's computer after sign-in. The
+  opt-in retains sign-in, only applies to loopback development, and does not
+  store a bypass result; production eligibility remains enabled. Verify the
+  real signed-in local flow before merging, then bring the focused change into
+  other active branches as appropriate. The separate Better Auth investigation
+  remains on `investigate-better-auth`.
 
 - December 29: the lead chose one compatible non-authentication lockfile
   refresh, followed by separate investigation of the remaining glob and
@@ -2105,8 +2113,7 @@ establish what will happen on native Linux.
 ### Shared security-check exception research
 
 The lead requested an investigation of a temporary exception. The inspected
-Kennel revision's `security.nix` runs `osv-scanner scan source .` and `semgrep
---config auto --error --exclude .forgejo .` as separate shared checks. The
+Kennel revision's `security.nix` runs `osv-scanner scan source .` and `semgrep --config auto --error --exclude .forgejo .` as separate shared checks. The
 [Kennel CI guide](https://git.cmu.dev/ScottyLabs/kennel/src/commit/8c3061250bbb0cd144b1134a2ee03cbdd3bbdefa/sites/docs/src/guides/ci.md)
 says both checks are always included and the workflow statuses are required;
 it does not explicitly state whether project-level scanner exceptions are
@@ -2437,7 +2444,6 @@ each item before the merge/rollout; perform the full Better Auth update-or-
 replace investigation as its separate workstream. This is a recommendation,
 not an approved policy exception or authorization to deploy.
 
-
 Main `e93531b` is merged into Kennel. The real Kennel pnpm lock remains the
 previous, manifest-mismatched snapshot; it reported 95 OSV matches. A fresh
 scan of main's npm lock and a disposable combined pnpm prototype each reported
@@ -2461,8 +2467,7 @@ The remaining three non-authentication matches are rated moderate by OSV:
   level 2 or greater is used. The installed glob sets level 2; that does not
   establish that an attacker can supply a pattern. A fix is listed in 11.0.1.
 
-The observed production npm dependency paths are `tailwindcss -> sucrase ->
-glob` and `google-auth-library/googleapis -> gaxios -> rimraf -> glob`, with
+The observed production npm dependency paths are `tailwindcss -> sucrase -> glob` and `google-auth-library/googleapis -> gaxios -> rimraf -> glob`, with
 `glob -> minimatch`. Study does not directly import these tools in its app
 source. Sucrase's glob call is in its CLI; no rimraf import was found in the
 inspected gaxios runtime source. This narrows the known paths but does not
@@ -2668,14 +2673,181 @@ diff.
 
 ## Workstream 8: authentication follow-up
 
-**Status: separate investigation/PR; no replacement is approved.** Better Auth,
-Keycloak, session tables, and behavior remain in place during the Next, Zod,
-and Kennel work. This workstream investigates the package and relevant
-advisories, then presents the lead with evidence and options to keep/update or
-replace it. Any library update, replacement, or database migration requires a
-lead-approved plan and tests. Do not preselect an architecture in the Zod PR.
+**Authentication review, implementation approved:** the lead chose to reject
+sign-ins with missing or blank Andrew IDs. Escape LDAP filter values, reject
+ambiguous results, preserve existing names when claims are missing or blank,
+invalidate eligibility on ID changes, and guard in-flight directory checks
+against saving or returning results for the wrong ID. Add focused tests and
+run the full verification suite without modifying local user data.
+
+The LDAP search interpolates
+the Andrew ID without filter escaping. This predates the OIDC PR but is a real
+defense gap; the installed `ldapts` 8.2.0 provides `escapeFilter`. Avoid assuming
+a restrictive Andrew ID format until university-supported rules are established.
+The new OIDC sign-in also replaces a missing username with null and a missing
+name with the email, which can erase useful existing values. Empty strings need
+consideration too. Separately, when a
+nonempty Andrew ID changes, cached eligibility is keyed by user rather than the
+ID; invalidate it atomically so an old result is not reused.
+
+**Review-fix verification:** the implemented fixes escape directory filters,
+require exactly one directory result, reject missing or blank Andrew IDs,
+preserve existing names on missing/blank name claims, and invalidate cached
+eligibility when an ID changes. The database-backed race test confirmed an
+in-flight lookup for the old ID is discarded. The full suite passed (193 unit,
+12 integration), TypeScript and production build passed, and a focused Semgrep
+scan reported no findings. The existing directory lint findings remain deferred
+under the lead's earlier lint-cleanup decision. The lead confirmed real local
+sign-out and sign-in work after the fixes. Forgejo checks remain to be confirmed.
+
+**Secret-name decision:** the lead provisioned a new `AUTH_SECRET` in OpenBao
+for dev, preview and production; Study has no staging environment. Update the
+application, secrets declaration, tests and build placeholders to require only
+`AUTH_SECRET`, without a fallback. Leave the existing OpenBao secret untouched
+for the live Better Auth deployment and rollback. Carry the renamed placeholder
+into the separate Kennel branch when the authentication changes are integrated.
+
+**Latest lead direction:** preserve the previous seven-day session renewal for
+active users; the lead confirmed sign-out and back in, profile updates, group
+creation and Google Calendar event creation work locally. Investigate the
+PostHog initialization error seen during group creation. The lead wants a real
+new-user sign-in test before a PR but has not authorized removing their local
+user; do not delete or reset that user without explicit instruction. Review
+authentication security, verify the now-mature PostHog version in the Kennel
+lock, complete verification and documentation, and do not open a PR yet.
+
+**Lead direction:** investigate the `openid-client` and Ricochet approach first;
+if it works without complex workarounds, implement it and verify it fully. Stop
+and reassess with the lead if it proves unsuitable. Further Better Auth
+upgrade research is deferred. Preserve existing user data and use disposable
+databases for experiments. A one-time sign-out is acceptable. Account mapping,
+session behavior and rollback require further verification. The lead chose to
+retain the existing account tables and Keycloak
+identity links as the initial design and accepts a one-time sign-in. A synthetic
+`openid-client`/Ricochet relay test passed, followed by a real local Keycloak
+sign-in confirmed by the lead. Implement the integration using existing account
+links and preserving the tables. Verify sessions, existing/new users, access
+controls, rollback, automated tests and local signed-in flows before a PR.
+Work in progress: Study now uses `openid-client` and retains the existing
+Keycloak account table; Better Auth has been removed from the npm dependency
+graph. New cookies require users to sign in once. The implementation renews
+active seven-day sessions, signs short-lived flow cookies with `AUTH_SECRET`,
+and preserves old account/session records for rollback.
+Focused and database-backed tests passed, including existing account mapping,
+group continuity and sign-out. After the secret rename, the broader suite passed (180 unit and ten
+integration tests), TypeScript passed, and a production build passed with test
+environment values. A fresh OSV npm-lock scan found the three already-known
+glob/minimatch matches and no Better Auth matches. The lead's real application
+lockfile review, Kennel pnpm/Nix validation, and Forgejo CI remain outstanding;
+do not merge yet. The lead subsequently confirmed real
+local Study sign-in works and their course list remains.
+The lead's initial real local sign-in reached the app callback but failed; the
+callback originally logged no diagnostic category. Added token-free failure
+stage logging; the lead's retry identified `email_unverified`. Both the ID
+token and UserInfo explicitly set `email_verified` to false. The lead chose to
+allow existing linked users and new users to sign in while recording the email
+as unverified; do not link an existing account by email alone. The subsequent
+real local sign-in and existing course list worked; other local flows and data
+continuity still need verification. Study uses email for
+blocking, so review the implications of relying on Keycloak's unverified email.
+
+**Latest verification:** seven-day active-session renewal is implemented and
+has automated expiry, renewal and logout tests. The lead confirmed the PostHog
+error no longer appears after the optional analytics initialization fix. The
+lead reports ScottyLabs sign-in uses university SSO and email addresses cannot
+be changed, so they do not consider the unverified-email concern material; that
+identity-policy assurance has not been independently verified. The strict pnpm
+release-age refresh succeeded in a disposable combined Kennel/auth copy and
+selected PostHog 1.467.14 without exceptions. A frozen pnpm install, Prisma
+generation and its tests passed (177 unit and ten integration) when run with
+the GNU tools used by the package; the initial macOS-tool run failed two known
+packaged-server tests because BSD `cp` differs. The combined Linux x86-64 Nix
+service package also built in Docker emulation with Nix sandboxing and syscall
+filtering disabled; it was not deployed or runtime-tested. The pnpm lock scan
+still reports 49 package/advisory matches due to older resolved dependencies.
+A disposable fresh-lock experiment reduced this to the same three glob and
+minimatch matches as npm, but also changed many direct resolved versions,
+including Prisma 5.16.1 to 5.22.0; this may conflict with pinned Nix engines.
+It has not been applied, approved, or built. The age-compliant lock has not yet
+been applied to the Kennel branch. A narrower disposable pnpm refresh of the
+flagged indirect dependencies kept the manifest and Prisma 5.16.1 unchanged,
+reduced the scan to three glob/minimatch matches, passed strict release-age and
+frozen install, and passed 177 unit and ten integration tests using GNU tools.
+This targeted lock has not been applied or Nix-built. Choose a focused refresh
+plan before using either prototype. The required real
+new-user sign-in test was completed successfully by the lead after explicitly
+authorizing deletion of the sole local development user. The app's production
+and Forgejo/preview checks remain to be verified after the appropriate PRs.
+
+Local PostHog initialization previously failed because the development shell
+has neither `NEXT_PUBLIC_POSTHOG_KEY` nor `NEXT_PUBLIC_POSTHOG_HOST` set; the
+app now safely skips capture when no key is present. Inspection of the public
+production layout bundle confirmed the configured project key and host are
+embedded in the PostHog initialization call. This establishes frontend build
+configuration, not successful event delivery or runtime environment values.
+
+OpenBao checks resolved `AUTH_SECRET` in dev, preview and production without
+printing its value; all three values had the expected 64-character hexadecimal
+format, and test cookies were signed and verified using each profile's secret
+without displaying it. This verifies format and operation, not randomness. The current npm Nix dependency
+hash was recomputed after the package-lock change. The lead re-entered the
+development shell and confirmed sign-out and sign-in with `AUTH_SECRET` work.
+The secret rename in the separate Kennel branch and its actual package/check
+verification remain outstanding.
+The current npm-based x86-64 Linux Nix package built successfully under Docker
+emulation with sandboxing and syscall filtering disabled. Prisma emitted its
+OpenSSL detection warning during static page generation; this does not establish
+packaged runtime behavior. Runtime and deployment verification are still needed.
+
+**Status: OIDC implementation in progress on `investigate-better-auth`, rebased
+onto `origin/main` at `36b9607`; real local sign-in and the existing course
+list were confirmed.**
+The Kennel work remains committed separately on `research-kennel-migration` at
+`ac2e323`. See [the authentication investigation](better-auth-investigation.md)
+for current advisory results, tested update candidates, replacement options,
+unresolved questions, and the proposed verification before implementation.
+
+The lead approved the OIDC implementation with Keycloak, Ricochet and the
+existing account tables. See the investigation for prior alternatives and
+evidence; remaining behavioral decisions still require the lead's input.
 
 ## Decision and evidence log
+
+**Kennel integration after the authentication PR:** origin main at `6de925d`
+has been integrated into the Kennel branch, including OIDC authentication, the
+local directory-check bypass, and the reviewed directory and profile fixes.
+The Kennel build and checks now use `AUTH_SECRET`. The real pnpm lock was
+refreshed with strict release-age enforcement and no exception; PostHog
+1.467.14 is now old enough. An OSV scan of that lock found 50 package/advisory
+matches and no Better Auth matches. A previous targeted pnpm refresh prototype
+reduced 49 matches to three without changing the manifest or Prisma version;
+that was an earlier snapshot and is not applied to this branch. Reassess its
+current result and agree on dependency changes and the remaining findings
+before treating the shared security check as passing.
+
+After the merge, a fresh disposable targeted refresh of the same dependency
+families reduced the current scan from 50 to three matches, without changing
+`package.json` or Prisma 5.16.1. The remaining moderate findings are glob
+10.5.0 (GHSA-3g3m-2fjr-6pw4) and minimatch 9.0.9
+(GHSA-c859-jr93-m5j4 and GHSA-g3hv-75wg-m249). This is research, not a
+change to the branch or a risk-acceptance decision. Recheck the actual
+dependency paths and update, test and build the final lock before relying on
+the prototype. The OSV check is expected to fail on unsuppressed matches.
+
+The unrestricted Semgrep scan reported two mutable action-reference warnings in
+the test workflow and five internal/partial parsing errors. The shared Kennel
+command excludes `.forgejo`; it returned zero findings and passed, but reported
+one partial parse in `directory.test.ts`, so coverage is not complete. The
+warnings concern `actions/checkout@v4`; the platform's shared workflow at
+`@main` is a separate reference that the lead explicitly selected. Review
+the warnings and partial parse rather than treating them as security fixes.
+Repeat the package build and applicable Kennel checks against the merged branch. Real Forgejo
+checks and the preview deployment can only be confirmed after opening a PR.
+The merged branch's frozen pnpm install, 201 unit tests, 12 integration tests,
+Next route type generation and TypeScript check passed locally. The latter used
+non-secret placeholder configuration outside the development shell. A fresh
+Linux service-package build and the other applicable Kennel checks remain to be
+verified on the merged branch.
 
 | Topic | Status | Next input |
 | --- | --- | --- |
