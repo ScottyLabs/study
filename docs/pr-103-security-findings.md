@@ -1,5 +1,13 @@
 # Shared CI findings review
 
+**Update, December 30:** the lead approved applying the compatible Sucrase and
+gaxios refresh to the Kennel branch. The refreshed actual lock now reports zero
+OSV matches. Frozen pnpm install, 201 unit tests, 12 integration tests,
+typechecking and a placeholder production build pass. Kennel's Semgrep command
+returns zero findings with one partial parse in `directory.test.ts`. The x86-64
+Linux Nix service package built under Docker emulation with Nix sandboxing and
+syscall filtering disabled. Real Google Calendar behavior remains unverified.
+
 ## Current Kennel lock and remaining findings (December 30)
 
 After OIDC was merged and the compatible pnpm refresh was committed, OSV

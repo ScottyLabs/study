@@ -2849,6 +2849,23 @@ applying it; real Google Calendar behavior and the Linux Nix package still need
 verification. See [the security review](pr-103-security-findings.md) for
 advisory conditions, dependency paths and limits of the evidence.
 
+**Lead decision, December 30:** apply the compatible Sucrase and gaxios
+lockfile refresh on the Kennel branch. The actual refreshed lock installs
+with frozen pnpm and reports zero OSV matches. The configured Semgrep check
+passes with zero findings and one partial parse in `directory.test.ts`.
+All 201 unit tests and 12 integration tests, typechecking and a production
+build with placeholder settings pass. The manifest and reviewed pnpm policy
+are unchanged. The x86-64 Linux Nix service package built in a disposable
+Docker environment under CPU emulation with Nix sandboxing and syscall
+filtering disabled. This verifies the package build, not its deployed runtime;
+real Calendar behavior and the Forgejo preview remain to be verified.
+
+The actual `nix run .#ci` network-check command passed OSV and Semgrep but
+failed its link checker: the Kennel features guide returned 404, the Tartan
+Vote auth documentation connection failed, and the npm Hono version listing
+returned 403. Investigate valid sources or availability before considering the
+shared CI check green; do not suppress the failures without a decision.
+
 The unrestricted Semgrep scan reported two mutable action-reference warnings in
 the test workflow and five internal/partial parsing errors. The shared Kennel
 command excludes `.forgejo`; it returned zero findings and passed, but reported
