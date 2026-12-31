@@ -2991,6 +2991,20 @@ The earlier preview-unit query returned no lines; obtain systemd journal details
 from the affected time if available. Do not infer a permanent fragment file or
 the exact response format from the current logs.
 
+**PR #125 readiness:** on commit `a321870`, the preview reported healthy and
+its health endpoint returned HTTP 200; nixbot and the unit and integration jobs
+passed. Shared CI failed because the new preview URL example in
+`general_workflow.md` was parsed as an invalid link. The example was corrected
+locally and `nix run .#ci` passed, including links, OSV and Semgrep. Commit and
+push the correction and verify the new commit's real Forgejo checks and preview.
+The lead has verified authentication and Calendar locally; actual preview
+sign-in, group and Calendar behavior still need confirmation. Production still
+reports the much older `2eef5b0` deployment while `6de925d` is pending, so the
+first deployment includes the intervening authentication and package changes.
+Confirm the production database and a usable backup/restore and rollback plan
+before merging; also account for the observed platform replacement failure and
+monitor the production deployment and critical flows after rollout.
+
 **PR #125 review decisions:** the lead chose to keep the CI Prisma-engine
 version check, ignored `.scottylabs` state, Apple Silicon target, Kennel flake
 inputs, packaged-server script, feed test and privacy-page edits. Remove the

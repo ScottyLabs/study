@@ -204,7 +204,7 @@ Nixbot and the shared CI workflow run additional platform checks. Kennel deploys
 
 ### 12. Test the PR preview
 
-Find the preview URL in the deployment status or PR comment once the preview is ready. If no comment is added, try this url with the number of your PR (not issue number): https://study-web-pr-[number].scottylabs.net/feed. Test the feature there thoroughly, including on multiple screen sizes. If a preview or check fails, investigate it before requesting review.
+Find the preview URL in the deployment status or PR comment once the preview is ready. If no comment is added, use the address `study-web-pr-<number>.scottylabs.net/feed`, replacing `<number>` with the PR number (not the issue number). Open it using HTTPS. Test the feature there thoroughly, including on multiple screen sizes. If a preview or check fails, investigate it before requesting review.
 
 Kennel provisions a PostgreSQL database for the preview and the service applies migrations at startup. Preview testing can reveal issues that local testing misses, such as different environment variables or authentication configuration.
 
