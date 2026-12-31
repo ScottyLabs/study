@@ -2866,6 +2866,31 @@ packaged Linux runtime or preview. The README and detailed development guide
 now have explicit macOS/Linux and Windows/WSL setup steps, and the feature
 workflow describes the PR-preview sequence without OS-specific instructions.
 
+**PR #125 verification, December 30:** the original PR commit `fae7f42` passed
+the shared CI workflow and both project test jobs. After documentation commit
+`57779d7`, the test jobs and nixbot evaluation/build passed, but shared CI
+failed because its link checker timed out on VS Code's download and WSL guide
+URLs. OSV and Semgrep passed on the runner. The same links passed the local
+check; that does not establish why they timed out from Forgejo. The shared
+workflow call and its nested check appear as two failing statuses for the same
+underlying job. Investigate repeated runner timeouts before changing the check.
+
+The lead reran the same workflow; attempt 2 timed out on the same two VS Code
+URLs while OSV and Semgrep passed. Replace the affected documentation links
+with Microsoft Learn's installation and WSL setup guides, which link to the
+official downloads. These alternatives passed the local link checker. The real
+runner must check the new commit; do not weaken the link checker or assume that
+a local pass proves the runner can reach the replacement hosts. With the new
+links, `nix run .#ci` passed locally: 326 links, OSV and Semgrep.
+
+Kennel's read-only `pr-125` record reports commit `57779d7` deployed with the
+web service active and healthy at `https://study-web-pr-125.scottylabs.net`.
+The homepage and `/api/health` returned HTTP 200. The PR had no deployment
+comment; the cause is not established. Health does not verify sign-in,
+Calendar, optimized images, or production rollout. The production branch
+record still showed the older deployed commit and a newer pending request;
+verify database continuity and rollback before merging.
+
 The actual `nix run .#ci` network-check command passed OSV and Semgrep but
 failed its link checker: the Kennel features guide returned 404, the Tartan
 Vote auth documentation connection failed, and the npm Hono version listing

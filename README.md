@@ -31,8 +31,8 @@ The checked-in flake targets Apple Silicon macOS and x86-64/ARM64 Linux. Windows
 
    Other Linux distributions can install Git and curl with their package
    manager. Follow [SSH setup](#forgejo-ssh-setup) before cloning.
-   Configure your editor if desired; for example,
-   download [VS Code](https://code.visualstudio.com/download).
+   Configure your editor if desired; for example, follow Microsoft's
+   [VS Code installation instructions](https://learn.microsoft.com/en-us/contribute/content/get-started-setup-tools#install-visual-studio-code).
 
 2. Install [Lix](https://lix.systems/install/) with the ScottyLabs binary cache as described in the [platform guide](https://docs.kennel.scottylabs.org/guides/local-development/):
 
@@ -140,8 +140,9 @@ The checked-in flake targets Apple Silicon macOS and x86-64/ARM64 Linux. Windows
    Reopen Ubuntu and rerun `ps -p 1 -o comm=` to confirm it prints `systemd`.
    See Microsoft's [WSL systemd instructions](https://learn.microsoft.com/en-us/windows/wsl/systemd)
    if needed. Keep the checkout in your Ubuntu home directory rather than
-   under `/mnt/c`. If you use VS Code, install [VS Code](https://code.visualstudio.com/download)
-   on Windows and its [WSL extension](https://code.visualstudio.com/docs/remote/wsl).
+   under `/mnt/c`. If you use VS Code, follow Microsoft's
+   [VS Code and WSL setup guide](https://learn.microsoft.com/en-us/windows/wsl/tutorials/wsl-vscode)
+   to install VS Code on Windows and its WSL extension.
 
 3. Get Forgejo and OpenBao access and register an SSH key generated **inside
    Ubuntu**; see [SSH setup](#forgejo-ssh-setup). Then

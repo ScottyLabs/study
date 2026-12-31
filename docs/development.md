@@ -17,7 +17,8 @@ using it. Real setup has not yet been verified on every supported architecture.
 You need a [Forgejo account](https://git.cmu.dev/), permission to access the
 Study repository and its development secrets in OpenBao, and a browser for
 ScottyLabs sign-in. Ask a team lead if access is missing. You also need an
-editor; [VS Code](https://code.visualstudio.com/download) is one option.
+editor; [VS Code](https://learn.microsoft.com/en-us/contribute/content/get-started-setup-tools#install-visual-studio-code)
+is one option.
 
 ### Forgejo access and SSH
 
@@ -219,9 +220,10 @@ git config --global user.email "you@example.com"
    nix run git+https://git.cmu.dev/ScottyLabs/kennel#login
    ```
 
-   Complete the browser prompts. If using VS Code, install it on Windows with
-   its [WSL extension](https://code.visualstudio.com/docs/remote/wsl), then
-   open this Linux checkout from the Ubuntu terminal:
+   Complete the browser prompts. If using VS Code, follow Microsoft's
+   [VS Code and WSL setup guide](https://learn.microsoft.com/en-us/windows/wsl/tutorials/wsl-vscode)
+   to install VS Code on Windows and the WSL extension, then open this Linux
+   checkout from the Ubuntu terminal:
 
    ```bash
    code .
