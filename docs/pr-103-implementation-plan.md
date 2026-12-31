@@ -1594,13 +1594,10 @@ migrations, and the Prisma CLI plus the five currently resolved
 `get-platform` packages into the runtime closure. It runs `autoPatchelf` again
 on the copied server so Sharp's library paths refer to the output instead of
 the deleted build directory, then wraps startup to migrate and launch Next. The
-complete difference from the current `flake.nix` is captured in
-[`pr-103-kennel-prototype.diff`](pr-103-kennel-prototype.diff) for concrete
-review, and the original temporary source remains at
-`/private/tmp/study-flake-pre-cache-prototype.nix`. The diff is a snapshot of
-the experiment, **not a patch to apply as-is**: its explicit revision, hooks
-setup, cache behavior, runtime dependency list, and development shell still
-need the decisions and corrections described here. A Linux x86-64 container build and basic
+complete difference from the then-current `flake.nix` was captured in a
+research diff. The lead chose to remove that obsolete prototype from the PR;
+it was a snapshot of an experiment, not the final implementation. A Linux
+x86-64 container build and basic
 database/startup checks succeeded with the sandbox limitations described below;
 the image-cache crash and actual nixbot verification remain open. The explicit
 Prisma dependency list must be checked against the installed CLI on updates;
@@ -2890,6 +2887,32 @@ comment; the cause is not established. Health does not verify sign-in,
 Calendar, optimized images, or production rollout. The production branch
 record still showed the older deployed commit and a newer pending request;
 verify database continuity and rollback before merging.
+
+**PR #125 update:** after documentation-only commit `8e2ddf2`, all Forgejo
+checks and nixbot evaluation/build passed, but the preview request failed at
+Kennel's `systemd` stage. The prior `57779d7` web service is now marked failed
+and the preview homepage and health endpoint return HTTP 502. The commit did
+not change the app, Nix configuration, lockfile, or runtime wrapper; this does
+not prove the deployment failure's cause. Kennel's public record gives a stage
+but not the error details, and Grafana's log APIs require authentication.
+Inspect the deployment logs and native systemd behavior before declaring the
+preview or production rollout ready. Production's existing web service still
+reported healthy. The lead shared the deployment log: systemd returned
+`org.freedesktop.systemd1.UnitExists` because the preview service unit was
+already loaded or had a fragment file. This is a failure creating the named
+systemd unit, before the new service can be started; it does not establish
+why the old unit remained loaded. Inspect platform behavior and available
+recovery options before making or recommending operational changes.
+
+**PR #125 review decisions:** the lead chose to keep the CI Prisma-engine
+version check, ignored `.scottylabs` state, Apple Silicon target, Kennel flake
+inputs, packaged-server script, feed test and privacy-page edits. Remove the
+obsolete Kennel prototype diff. The older Calendar test helper had no tracked
+callers, so it was removed; the active integration suite uses
+`DATABASE_URL_TEST` and a disposable database. After both removals, 201 unit
+tests, 12 integration tests and `nix run .#ci` passed locally. This does not
+rule out an individual developer's untracked script referring to the helper.
+No other review changes are authorized by these choices.
 
 The actual `nix run .#ci` network-check command passed OSV and Semgrep but
 failed its link checker: the Kennel features guide returned 404, the Tartan
