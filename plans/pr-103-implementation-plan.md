@@ -2314,8 +2314,10 @@ public-prefixed name and Nix build fallback are being removed in favor of the
 server's `CALENDAR_CLIENT_ID`. The lead reports setting that value in every
 OpenBao profile. Verify local resolution and packaged-server behavior and check
 preview and production after deployment. Keep the Calendar client secret and
-token-encryption key server-only. Old Calendar API key references found in tests
-and historical docs are not active app consumers.
+token-encryption key server-only. The obsolete browser Calendar API key is not
+used by the current server flow; remove its remaining fixture and documentation
+references while preserving tests for missing OAuth credentials. Both Calendar
+environment test files passed after that cleanup.
 
 **Platform behavior:** Kennel's guide prescribes `PUBLIC_` names in
 `[scopes.public]`, with a JSON file served at `/_kennel/env.json` ahead of the

@@ -14,7 +14,6 @@ const baseEnvironment = {
   AUTH_SECRET: "test-secret",
   DATABASE_URL: "postgresql://localhost/study",
   CALENDAR_CLIENT_ID: "existing-client.apps.googleusercontent.com",
-  NEXT_PUBLIC_CALENDAR_API_KEY: "existing-api-key",
 };
 
 function readEnvironment(values = {}) {
@@ -43,7 +42,7 @@ test("Calendar remains optional, but a client ID is required when credentials ar
   assert.throws(() => readEnvironment({ CALENDAR_CLIENT_ID: undefined, CALENDAR_CLIENT_SECRET: "oauth-secret", CALENDAR_TOKEN_ENCRYPTION_KEY: "ab".repeat(32) }), /Calendar requires an OAuth client ID/);
 });
 
-test("API keys cannot substitute for OAuth secrets and partial server configuration fails clearly", () => {
+test("partial Calendar credential configuration fails clearly", () => {
   assert.throws(() => readEnvironment({ CALENDAR_TOKEN_ENCRYPTION_KEY: "ab".repeat(32) }), /CALENDAR_CLIENT_SECRET/);
   assert.throws(() => readEnvironment({ CALENDAR_CLIENT_SECRET: "oauth-secret" }), /CALENDAR_TOKEN_ENCRYPTION_KEY/);
   assert.equal(readEnvironment().CALENDAR_CLIENT_SECRET, undefined);

@@ -76,8 +76,7 @@ Setup:
    generate it with `openssl rand -hex 32`. Keep it stable across redeployments.
    Changing it requires users to reconnect. All three settings must be provided
    for Calendar to be enabled. The existing public client ID alone leaves
-   Calendar disabled without disabling study groups. `NEXT_PUBLIC_CALENDAR_API_KEY`
-   is not needed by the server flow and cannot replace the OAuth client secret.
+   Calendar disabled without disabling study groups.
 1. Apply the additive Prisma migration before starting the new application.
    Existing Calendar event IDs are retained.
 
