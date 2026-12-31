@@ -9,8 +9,8 @@ You do not need to follow every step exactly. As you gain experience, you will d
 1. Understand the issue.
 1. Plan the feature.
 1. Implement and verify small, reviewable changes.
-1. Test the complete feature locally and on the development app.
-1. Open, address feedback on, and merge a pull request.
+1. Test the complete feature locally.
+1. Open a pull request, test its preview, address feedback, and merge.
 
 ______________________________________________________________________
 
@@ -90,14 +90,16 @@ ______________________________________________________________________
 
 Implement each step, with or without AI assistance. If you use an agent, ask it to verify its work as well by writing tests. "Test-driven development" is often helpful, which means writing the tests for the step first (based on the plan), which should fail with the current code, then implementing the code for that step until it passes the tests. This often results in better code that more closely matches the plan, since the tests aren't just written to match an existing (possibly buggy) implementation, as well as a better test suite.
 
-Run the application (see [`README.md`](README.md) for instructions) and fully test each step before committing it. Then repeat for the next step.
+Run the application (see [`README.md`](README.md) for instructions) and fully test each step before committing it. Enter the development shell before committing; it installs and runs the Git hooks. Then repeat for the next step.
 
 ```bash
 git add <files>
-git commit -m "A concise, one-sentence description of this commit"
+git commit -m "feat: describe the change"
 ```
 
-Use the project's conventional-commit conventions where applicable.
+Use a Conventional Commit message such as `feat: add calendar export` or
+`fix: handle empty search results`. If a hook fails, address the failure and
+commit again. See the [development guide](docs/development.md#daily-development) for setup and shell commands.
 
 ### 8. Verify the complete feature
 
@@ -144,7 +146,7 @@ Try at least one laptop, phone, and tablet size. Make sure the UI remains usable
 
 ______________________________________________________________________
 
-## 4. Sync, deploy, and test the development app
+## 4. Sync, open a PR, and test the preview
 
 ### 10. Update from the base branch
 
@@ -188,43 +190,32 @@ You may need to resolve merge conflicts. In VS Code, open the Source Control pan
 
 Repeat [full-feature testing](#8-verify-the-complete-feature) and [responsive testing](#9-test-different-screen-sizes) afterwards. This matters: base-branch changes can break work that previously passed.
 
-### 11. Push your branch
+### 11. Push your branch and open a pull request
 
 ```bash
 git push -u origin <your-branch-name>
 ```
 
-Open a pull request after pushing. The `Test` workflow runs only for pull-request
-events, not ordinary pushes: unit tests run first, followed by integration tests
-only if unit tests pass. Pushing further commits to the open PR updates it and
-runs the workflow again.
+Open the repository at [git.cmu.dev/ScottyLabs/study](https://git.cmu.dev/ScottyLabs/study), select **Pull Requests**, and choose **New pull request**. Select the correct base (usually ScottyLabs:main) and compare (ScottyLabs:<your-branch-name>) branches, fill out the PR template, and link the issue using `Closes #` followed by its number. Summarize the change, the checks you ran, and any remaining limitations in the PR. Open the PR before testing its preview.
 
-Nixbot and the shared CI workflow run additional platform checks. Kennel deploys
-a PR preview from the built artifact; inspect the latest commit's statuses and
-preview before requesting review. A preview comment depends on the platform's
-configuration and may not appear even when a preview exists.
+The `Test` workflow runs only for pull-request events, not ordinary pushes: unit tests run first, followed by integration tests only if unit tests pass. Pushing further commits to the open PR updates it and runs the workflow again. The workflow generally takes ~5 minutes, but may take longer if other PRs are queued.
 
-### 12. Test on the development app
+Nixbot and the shared CI workflow run additional platform checks. Kennel deploys a PR preview from the built artifact; inspect the latest commit's statuses and preview before requesting review. A preview comment depends on the platform's configuration and may not appear even when a preview exists.
 
-Find the preview URL in the deployment status or PR comment. Test the feature there thoroughly, including on multiple screen sizes.
+### 12. Test the PR preview
 
-Each branch gets its own PostgreSQL database, provisioned by kennel and migrated when the service starts, making it closer to production than your local environment. It can reveal issues that local testing misses, such as changed environment variables or authentication configuration.
+Find the preview URL in the deployment status or PR comment once the preview is ready. Test the feature there thoroughly, including on multiple screen sizes. If a preview or check fails, investigate it before requesting review.
+
+Kennel provisions a PostgreSQL database for the preview and the service applies migrations at startup. Preview testing can reveal issues that local testing misses, such as different environment variables or authentication configuration.
 
 ______________________________________________________________________
 
-## 5. Open, review, and merge the pull request
+## 5. Review and merge the pull request
 
-### 13. Create a pull request
+### 13. Request review
 
-Once the feature works on the development app:
-
-1. Open the repository at [git.cmu.dev/Scottylabs/study](https://git.cmu.dev/ScottyLabs/study) and select **Pull Requests**.
-1. Select **New pull request**.
-1. Choose `ScottyLabs:<base-branch-name>` as the base and `ScottyLabs:<your-branch-name>` as the compare branch.
-1. Fill out the generated PR template.
-1. Add the issue number after `Closes #` so the issue is linked and automatically closed when the PR merges.
-1. Request review from the leads: `annadavi`, `cseluzhy`, and `mishag`.
-1. Move the issue to "In Review"
+Once the feature works locally and in the PR preview, confirm all required
+checks passed on the latest commit. Request review from the team leads and move the issue to "In Review".
 
 ### 14. Respond to review comments
 
@@ -240,7 +231,6 @@ If the PR is out of date, update it from the base branch, test again, and push b
 
 - Tests are intentionally not rerun by a merge. Required PR checks must be green before merging.
 - A merge into `main` causes Kennel to deploy production (usually about five minutes when no jobs are queued).
-- Merging into another long-lived deployment branch, such as `dev` or `staging`, deploys that branch.
 
 Monitor the Kennel commit statuses and deployment comment. Once it completes, verify the feature one final time. If anything breaks, revert the PR and contact the leads so the team can investigate; the problem may not be in your change.
 

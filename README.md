@@ -4,65 +4,282 @@ Find and manage CMU study groups.
 
 A Next.js app deployed by [kennel](https://git.cmu.dev/ScottyLabs/kennel).
 
-## One-time setup
+## Set up and run Study
 
-Install Nix or Lix and configure the ScottyLabs binary cache using the
-[platform setup guide](https://docs.kennel.scottylabs.org/guides/local-development/).
-Windows developers should use WSL2. For an existing Nix or Lix installation,
-add these settings to `/etc/nix/nix.conf`, preserving any existing values:
+Study uses the ScottyLabs Kennel development environment: Lix/Nix provides
+Node.js, pnpm, PostgreSQL, and the other tools; OpenBao provides the shared
+`dev` secrets; and Pitchfork runs the local database and sign-in relay. You do
+not need to install Node, pnpm, PostgreSQL, or Docker separately.
+
+The checked-in flake targets Apple Silicon macOS and x86-64/ARM64 Linux. Windows developers use WSL2. Intel macOS is not currently a supported flake target. The sections below use the platform-recommended Lix installer. If Nix or Lix is already installed, do not install a second copy; follow the existing-install steps in the [development guide](docs/development.md#existing-nix-or-lix-installation).
+
+### macOS and Linux
+
+1. Obtain a [ScottyLabs Forgejo account](https://git.cmu.dev/), project and
+   OpenBao access from a lead, and an SSH key registered with Forgejo. On macOS, Git and `curl` are available through Apple's Command Line Tools. On macOS, install them if needed:
+
+   ```bash
+   xcode-select --install
+   ```
+
+   Complete the installer prompts. On Ubuntu Linux, install the prerequisites:
+
+   ```bash
+   sudo apt update
+   sudo apt install -y git curl ca-certificates nano
+   ```
+
+   Other Linux distributions can install Git and curl with their package
+   manager. Follow [SSH setup](#forgejo-ssh-setup) before cloning.
+   Configure your editor if desired; for example,
+   download [VS Code](https://code.visualstudio.com/download).
+
+2. Install [Lix](https://lix.systems/install/) with the ScottyLabs binary cache as described in the [platform guide](https://docs.kennel.scottylabs.org/guides/local-development/):
+
+   ```bash
+   curl -sSf -L https://install.lix.systems/lix | sh -s -- install \
+     --extra-conf "extra-substituters = https://cache.scottylabs.org" \
+     --extra-conf "extra-trusted-public-keys = deploy-01.scottylabs.org-1:TtFRYjsx76lUXkCDvobNkTFZGOeLZFKTzdKX9oyiCcY="
+   ```
+
+   Follow the installer prompts and open a new terminal when it finishes.
+   Verify the install and cache settings:
+
+   ```bash
+   nix --version
+   nix config show substituters
+   nix config show trusted-public-keys
+   ```
+
+   The last two commands should list `https://cache.scottylabs.org` and the
+   `deploy-01.scottylabs.org-1:` key. If they do not, follow the
+   [cache troubleshooting steps](docs/development.md#existing-nix-or-lix-installation).
+
+3. Clone the repository and sign in to OpenBao. The SSH address below is the
+   clone URL provided by Forgejo:
+
+   ```bash
+   git clone ssh://git@ssh.cmu.dev/ScottyLabs/study.git
+   cd study
+   nix run git+https://git.cmu.dev/ScottyLabs/kennel#login
+   ```
+
+   Complete the browser sign-in. If SSH or OpenBao access fails, see the
+   [development guide](docs/development.md#troubleshooting).
+
+4. From the repository, enter the shell and start Study:
+
+   ```bash
+   nix develop
+   ```
+
+   Wait for the development shell prompt, then run:
+
+   ```bash
+   pnpm install --frozen-lockfile
+   pitchfork start --local
+   migrate
+   pnpm run dev
+   ```
+
+   Leave this terminal running and open `http://localhost:3000`
+   in your browser. Sign in with ScottyLabs and create your local profile if
+   prompted. On later days, repeat step 4 from the repository; sign in to
+   OpenBao again if the token has expired. See
+   [daily development](docs/development.md#daily-development) for stopping
+   services and additional commands.
+
+### Windows with WSL2
+
+1. Install [WSL](https://learn.microsoft.com/en-us/windows/wsl/install) and
+   Ubuntu. Open **PowerShell as Administrator**, run the command below, restart Windows when prompted, then open Ubuntu from the Start menu and create its Linux username and password:
+
+   ```powershell
+   wsl --install -d Ubuntu
+   ```
+
+   If WSL is already installed, use `wsl --list --verbose` in PowerShell to
+   check that Ubuntu uses version 2. Use the Microsoft guide to install or
+   upgrade a distribution if necessary.
+
+2. In the **Ubuntu terminal**, install Git and curl. Run the commands below in
+   Ubuntu unless a step explicitly says PowerShell:
+
+   ```bash
+   sudo apt update
+   sudo apt install -y git curl ca-certificates nano
+   ```
+
+   Check whether systemd is running:
+
+   ```bash
+   ps -p 1 -o comm=
+   ```
+
+   If the result is not `systemd`, open the WSL configuration:
+
+   ```bash
+   sudo nano /etc/wsl.conf
+   ```
+
+   Add the following, or add `systemd=true` to an existing `[boot]` section.
+   Preserve other settings; save with Ctrl+O, press Enter, then exit with Ctrl+X:
+
+   ```ini
+   [boot]
+   systemd=true
+   ```
+
+   Close Ubuntu. In **PowerShell**, run the following to restart WSL. This stops
+   all WSL distributions, so save their work first:
+
+   ```powershell
+   wsl --shutdown
+   ```
+
+   Reopen Ubuntu and rerun `ps -p 1 -o comm=` to confirm it prints `systemd`.
+   See Microsoft's [WSL systemd instructions](https://learn.microsoft.com/en-us/windows/wsl/systemd)
+   if needed. Keep the checkout in your Ubuntu home directory rather than
+   under `/mnt/c`. If you use VS Code, install [VS Code](https://code.visualstudio.com/download)
+   on Windows and its [WSL extension](https://code.visualstudio.com/docs/remote/wsl).
+
+3. Get Forgejo and OpenBao access and register an SSH key generated **inside
+   Ubuntu**; see [SSH setup](#forgejo-ssh-setup). Then
+   install Lix and the ScottyLabs cache inside Ubuntu:
+
+   ```bash
+   curl -sSf -L https://install.lix.systems/lix | sh -s -- install \
+     --extra-conf "extra-substituters = https://cache.scottylabs.org" \
+     --extra-conf "extra-trusted-public-keys = deploy-01.scottylabs.org-1:TtFRYjsx76lUXkCDvobNkTFZGOeLZFKTzdKX9oyiCcY="
+   ```
+
+   Follow the prompts, close and reopen Ubuntu, and verify:
+
+   ```bash
+   nix --version
+   nix config show substituters
+   nix config show trusted-public-keys
+   ```
+
+   Confirm that the cache URL and `deploy-01.scottylabs.org-1:` key appear.
+
+4. Still in Ubuntu, clone into your Linux home directory, sign in to OpenBao,
+   and complete the browser prompts:
+
+   ```bash
+   cd ~
+   git clone ssh://git@ssh.cmu.dev/ScottyLabs/study.git
+   cd study
+   nix run git+https://git.cmu.dev/ScottyLabs/kennel#login
+   ```
+
+5. In the same Ubuntu terminal, enter the development shell and start the app:
+
+   ```bash
+   nix develop
+   ```
+
+   Wait for the development shell prompt, then run:
+
+   ```bash
+   pnpm install --frozen-lockfile
+   pitchfork start --local
+   migrate
+   pnpm run dev
+   ```
+
+   Open `http://localhost:3000` in a Windows browser.
+   Sign in and create your local profile if prompted. On later days, repeat
+   step 5 from the checkout; sign in to OpenBao again if needed.
+
+### Forgejo SSH setup
+
+Run these commands in the terminal you will use for development. On Windows,
+first install WSL and open Ubuntu, then run them inside Ubuntu. Check for an
+existing public SSH key:
+
+```bash
+ls ~/.ssh/*.pub
+```
+
+If there is no key, create one. Accept the default path and choose a passphrase; do not overwrite an existing key you want to keep:
+
+```bash
+ssh-keygen -t ed25519
+```
+
+Display the public key and copy its entire line. If you selected a different
+filename, use that `.pub` file:
+
+```bash
+cat ~/.ssh/id_ed25519.pub
+```
+
+Sign in to Forgejo, open [SSH key settings](https://git.cmu.dev/user/settings/keys), select **Add key**, and paste the public key. Do not share the private key. Test the connection:
+
+```bash
+ssh -T git@ssh.cmu.dev
+```
+
+An authenticated message saying shell access is not provided is expected;
+the test may exit nonzero. For Git commit identity and troubleshooting, see
+the [detailed SSH instructions](docs/development.md#forgejo-access-and-ssh).
+
+### Already have Nix or Lix?
+
+Do not install a second copy. Edit the existing daemon configuration:
+
+```bash
+sudo nano /etc/nix/nix.conf
+```
+
+Add these settings if they are missing; preserve and merge any existing cache,
+key, and experimental-feature settings:
 
 ```text
 extra-substituters = https://cache.scottylabs.org
 extra-trusted-public-keys = deploy-01.scottylabs.org-1:TtFRYjsx76lUXkCDvobNkTFZGOeLZFKTzdKX9oyiCcY=
+extra-experimental-features = nix-command flakes
 ```
 
-Restart the Nix daemon after changing its configuration. On macOS, run
-`sudo launchctl kickstart -k system/org.nixos.nix-daemon`; on a Linux or WSL2
-installation using systemd, run `sudo systemctl restart nix-daemon`. These are
-one-time machine setup steps, not commands to repeat for every shell.
-
-See the [development guide](docs/development.md) for setup, services, tests,
-hooks, and local database migration. Sign in to OpenBao before entering the
-project shell:
+Save the file and restart the daemon using the command for your system:
 
 ```bash
-nix run git+https://git.cmu.dev/ScottyLabs/kennel#login
+# macOS
+sudo launchctl kickstart -k system/org.nixos.nix-daemon
 ```
-
-## Running the app
-
-From the repository, enter the development shell and start the local services:
 
 ```bash
-nix develop
-pitchfork start --local
-migrate
-pnpm run dev
+# Linux or WSL2 with systemd
+sudo systemctl restart nix-daemon
 ```
 
-The shell installs the pinned Node.js and pnpm tools, resolves development
-secrets, and installs dependencies on entry. Pnpm does not automatically approve
-release-age exceptions; see the development guide if an install is blocked.
-Pitchfork starts PostgreSQL and
-Ricochet in the background. Use `pitchfork status` to inspect services,
-`pitchfork logs postgres` for PostgreSQL logs, and `pitchfork stop --local` to
-stop the services. Ricochet uses port 8090; if an older development session is
-already using that port, stop the old session before starting these services.
-Access to the CMU directory may require the campus network or VPN.
+Verify the cache URL, key, and both `nix-command` and `flakes` are listed:
 
-If the CMU directory is unreachable from your computer, you can skip the
-student directory check for a local development session:
+```bash
+nix config show substituters
+nix config show trusted-public-keys
+nix config show experimental-features
+```
+
+For other daemon setups, see
+[existing-install troubleshooting](docs/development.md#existing-nix-or-lix-installation).
+
+### Daily use and troubleshooting
+
+Run commands after `nix develop` in the same terminal. The shell loads `dev`
+secrets, installs Git hooks, and provides the project tools. `pitchfork start --local` starts PostgreSQL and the Ricochet login relay; `migrate` applies
+pending migrations to the local database. Stop the Next server with Ctrl+C, then run `pitchfork stop --local` and `exit` to stop services and leave the shell.
+
+If login hangs while checking the CMU directory, try the campus network or VPN. If the directory remains unreachable, start the app locally with:
 
 ```bash
 LOCAL_SKIP_DIRECTORY_CHECK=true pnpm run dev
 ```
 
-This still requires a valid sign-in and an existing user with an Andrew ID.
-It bypasses the eligibility check without changing stored eligibility. The
-option only takes effect in development mode when `APP_URL` points to
-`localhost`, `127.0.0.1`, or `::1`; it does not take effect for production
-builds or deployments. Omit it to use the normal directory check. When using
-the bypass, do not expose your development server to untrusted users.
+This still requires valid sign-in and a user with an Andrew ID. It
+bypasses the student eligibility check without changing stored eligibility and
+only works in development with a loopback `APP_URL`. Do not expose a dev server using the bypass to untrusted users. See the [development guide](docs/development.md) for service logs, access troubleshooting, Calendar setup, and test details.
 
 ## Tests
 
@@ -123,9 +340,7 @@ and its running devenv database:
 pg_dump --format=custom --file="$HOME/study-local-backup.dump" "$DATABASE_URL"
 ```
 
-Keep the backup outside the repository. On the Kennel branch, enter `nix develop`
-and run `pitchfork start --local`. Before running `migrate`, restore only into
-the new **empty local** database:
+Keep the backup outside the repository. On the Kennel branch, enter `nix develop` and run `pitchfork start --local`. Before running `migrate`, restore only into the new **empty local** database:
 
 ```bash
 pg_restore --exit-on-error --no-owner --no-privileges \
@@ -133,43 +348,29 @@ pg_restore --exit-on-error --no-owner --no-privileges \
 migrate
 ```
 
-Check that `DATABASE_URL` points to the new local database first. If it already
-contains data, stop and investigate instead of restoring over it. Keep the old
-database and backup until you have verified the new one. For a clean start,
-skip the backup and restore and run `migrate` on the new database.
+Check that `DATABASE_URL` points to the new local database first. If it already contains data, stop and investigate instead of restoring over it. Keep the old database and backup until you have verified the new one. For a clean start, skip the backup and restore and run `migrate` on the new database.
 
 ## Environment
 
 Secrets live in OpenBao, declared in `secretspec.toml` and resolved per
-environment by profile. Kennel supplies `DATABASE_URL`, `PORT`, and `APP_URL` at
-runtime, so none of those are declared as secrets.
+environment by profile. Kennel supplies `DATABASE_URL`, `PORT`, and `APP_URL` at runtime, so none of those are declared as secrets.
 
 Study signs in with ScottyLabs Keycloak through Ricochet. The existing
-`AUTH_SECRET` protects the short-lived sign-in flow cookie. Configure a separate
-random 32-byte secret in OpenBao for each environment and keep it consistent
-across that environment's running instances. Switching to this authentication
-implementation requires users to sign in again; existing account links and user
-data remain in place. Active
-sessions are renewed for seven days, with renewal at most once a day.
+`AUTH_SECRET` protects the short-lived sign-in flow cookie. Configure a separate random 32-byte secret in OpenBao for each environment and keep it consistent across that environment's running instances. Switching to this authentication implementation requires users to sign in again; existing account links and user data remain in place. Active sessions are renewed for seven days, with renewal at most once a day.
 
 PostHog analytics is optional locally. Without `NEXT_PUBLIC_POSTHOG_KEY`, the
-app skips analytics captures. When configured, Next.js requires public analytics
-settings at build time.
+app skips analytics captures. When configured, Next.js requires public analytics settings at build time.
 
 Only `src/env.js` may read the environment at runtime. Next inlines any direct
 `process.env.FOO` at build time, so a value read that way in a component or
 route handler is whatever it was during the build, not during the request.
 
-OpenBao provides the shared development settings. If you use a local `.env` for
-personal values, keep it private and check the configured provider precedence
-before relying on it.
+OpenBao provides the shared development settings. If you use a local `.env` for personal values, keep it private and check the configured provider precedence before relying on it.
 
 ## Deployment and CI
 
 The Forgejo `Test` workflow runs only when a pull request is opened, reopened,
-or updated. It runs unit tests first and only starts the PostgreSQL integration
-tests after they pass. It does not run again for ordinary branch pushes or when
-a pull request is merged.
+or updated. It runs unit tests first and only starts the PostgreSQL integration tests after they pass. It does not run again for ordinary branch pushes or when a pull request is merged.
 
 The shared `CI` workflow runs platform network and security checks. Nixbot
 builds the Kennel manifest and hooks checks. Kennel uses those artifacts for

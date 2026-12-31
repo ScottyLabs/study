@@ -2844,10 +2844,9 @@ updates Sucrase 3.35.0 -> 3.35.1 and gaxios 7.1.3 -> 7.3.1 within their
 existing version ranges. It removes both affected glob paths and scans with
 zero OSV matches, without changing the manifest or policy and without an
 override. Frozen install, 201 unit tests, 12 integration tests, typecheck and
-placeholder production build passed in the prototype. Ask the lead before
-applying it; real Google Calendar behavior and the Linux Nix package still need
-verification. See [the security review](pr-103-security-findings.md) for
-advisory conditions, dependency paths and limits of the evidence.
+placeholder production build passed in the prototype. At that point, applying
+it awaited the lead's decision. See [the security review](pr-103-security-findings.md)
+for advisory conditions, dependency paths and limits of the evidence.
 
 **Lead decision, December 30:** apply the compatible Sucrase and gaxios
 lockfile refresh on the Kennel branch. The actual refreshed lock installs
@@ -2858,7 +2857,14 @@ build with placeholder settings pass. The manifest and reviewed pnpm policy
 are unchanged. The x86-64 Linux Nix service package built in a disposable
 Docker environment under CPU emulation with Nix sandboxing and syscall
 filtering disabled. This verifies the package build, not its deployed runtime;
-real Calendar behavior and the Forgejo preview remain to be verified.
+Calendar behavior in the packaged runtime and Forgejo preview remain to be verified.
+
+**Lead local verification:** the lead ran the app on the Kennel branch,
+created an account, signed out and back in, and created a group that was
+successfully added to Google Calendar. This verifies that local flow, not the
+packaged Linux runtime or preview. The README and detailed development guide
+now have explicit macOS/Linux and Windows/WSL setup steps, and the feature
+workflow describes the PR-preview sequence without OS-specific instructions.
 
 The actual `nix run .#ci` network-check command passed OSV and Semgrep but
 failed its link checker: the Kennel features guide returned 404, the Tartan
@@ -2875,13 +2881,12 @@ one partial parse in `directory.test.ts`, so coverage is not complete. The
 warnings concern `actions/checkout@v4`; the platform's shared workflow at
 `@main` is a separate reference that the lead explicitly selected. Review
 the warnings and partial parse rather than treating them as security fixes.
-Repeat the package build and applicable Kennel checks against the merged branch. Real Forgejo
-checks and the preview deployment can only be confirmed after opening a PR.
-The merged branch's frozen pnpm install, 201 unit tests, 12 integration tests,
-Next route type generation and TypeScript check passed locally. The latter used
-non-secret placeholder configuration outside the development shell. A fresh
-Linux service-package build and the other applicable Kennel checks remain to be
-verified on the merged branch.
+Real Forgejo checks and the preview deployment can only be confirmed after
+opening a PR. The merged branch's frozen pnpm install, 201 unit tests, 12
+integration tests, Next route type generation and TypeScript check passed
+locally. The latter used non-secret placeholder configuration outside the
+development shell. The Linux service-package build result is recorded above;
+packaged-runtime and platform verification remain outstanding.
 
 | Topic | Status | Next input |
 | --- | --- | --- |
