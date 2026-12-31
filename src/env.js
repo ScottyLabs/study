@@ -60,7 +60,6 @@ const env = envSchema.parse({
   // Keep provisioned credentials together; legacy .env values must not override them.
   AUTH_CLIENT_ID: hasOIDCClient ? process.env.OIDC_CLIENT_ID : process.env.AUTH_CLIENT_ID,
   AUTH_CLIENT_SECRET: hasOIDCClient ? process.env.OIDC_CLIENT_SECRET : process.env.AUTH_CLIENT_SECRET,
-  CALENDAR_CLIENT_ID: process.env.CALENDAR_CLIENT_ID ?? process.env.NEXT_PUBLIC_CALENDAR_CLIENT_ID,
 });
 
 // Export the result so we can use it in the project

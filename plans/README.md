@@ -1,0 +1,1 @@
+This folder is for planning and research documents for AI agents to reference. Planning belongs here and not in the docs folder. Documents here can be written/updated by humans or agents, but humans should always be directing, reviewing, and approving the plans, as well as reviewing the written code after. Humans must understand how the code works and be able to defend it. 

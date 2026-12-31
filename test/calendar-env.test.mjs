@@ -13,7 +13,7 @@ const baseEnvironment = {
   OAUTH_RELAY_URL: "https://relay.example.com/oauth2/callback",
   AUTH_SECRET: "test-secret",
   DATABASE_URL: "postgresql://localhost/study",
-  NEXT_PUBLIC_CALENDAR_CLIENT_ID: "existing-client.apps.googleusercontent.com",
+  CALENDAR_CLIENT_ID: "existing-client.apps.googleusercontent.com",
   NEXT_PUBLIC_CALENDAR_API_KEY: "existing-api-key",
 };
 
@@ -22,24 +22,25 @@ function readEnvironment(values = {}) {
   return load("src/env.js").env;
 }
 
-test("server reuses the existing public Calendar client ID without requiring duplicate configuration", () => {
+test("server reads the Calendar client ID from its runtime configuration", () => {
   const env = readEnvironment();
-  assert.equal(env.CALENDAR_CLIENT_ID, baseEnvironment.NEXT_PUBLIC_CALENDAR_CLIENT_ID);
+  assert.equal(env.CALENDAR_CLIENT_ID, baseEnvironment.CALENDAR_CLIENT_ID);
   assert.equal(env.CALENDAR_CLIENT_SECRET, undefined);
   assert.equal(env.CALENDAR_TOKEN_ENCRYPTION_KEY, undefined);
 });
 
-test("existing Calendar client ID enables the flow when server secrets are provided", () => {
+test("Calendar client ID enables the flow when server secrets are provided", () => {
   const env = readEnvironment({
     CALENDAR_CLIENT_SECRET: "oauth-secret",
     CALENDAR_TOKEN_ENCRYPTION_KEY: "ab".repeat(32),
   });
-  assert.equal(env.CALENDAR_CLIENT_ID, baseEnvironment.NEXT_PUBLIC_CALENDAR_CLIENT_ID);
+  assert.equal(env.CALENDAR_CLIENT_ID, baseEnvironment.CALENDAR_CLIENT_ID);
   assert.equal(env.CALENDAR_CLIENT_SECRET, "oauth-secret");
 });
 
-test("an explicit server client ID overrides the public ID", () => {
-  assert.equal(readEnvironment({ CALENDAR_CLIENT_ID: "override-client" }).CALENDAR_CLIENT_ID, "override-client");
+test("Calendar remains optional, but a client ID is required when credentials are configured", () => {
+  assert.equal(readEnvironment({ CALENDAR_CLIENT_ID: undefined }).CALENDAR_CLIENT_ID, undefined);
+  assert.throws(() => readEnvironment({ CALENDAR_CLIENT_ID: undefined, CALENDAR_CLIENT_SECRET: "oauth-secret", CALENDAR_TOKEN_ENCRYPTION_KEY: "ab".repeat(32) }), /Calendar requires an OAuth client ID/);
 });
 
 test("API keys cannot substitute for OAuth secrets and partial server configuration fails clearly", () => {

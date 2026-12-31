@@ -49,6 +49,7 @@ protected.zip
 # nix / devenv
 .devenv/
 .scottylabs/
+/public/_kennel/env.local.json
 .pre-commit-config.yaml
 /result
 /result-*

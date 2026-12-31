@@ -1,0 +1,1 @@
+This folder is for project documentation and guides. Planning and research for features/fixes/issues belongs in the plans folder.

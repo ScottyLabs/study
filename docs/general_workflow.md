@@ -99,7 +99,7 @@ git commit -m "feat: describe the change"
 
 Use a Conventional Commit message such as `feat: add calendar export` or
 `fix: handle empty search results`. If a hook fails, address the failure and
-commit again. See the [development guide](docs/development.md#daily-development) for setup and shell commands.
+commit again. See the [development guide](development.md#daily-development) for setup and shell commands.
 
 ### 8. Verify the complete feature
 
@@ -117,7 +117,7 @@ Fix the code (or, occasionally, the test when the test is genuinely incorrect) u
 
 ### Running the automated tests locally
 
-Use the [development guide](docs/development.md) to set up Nix, OpenBao,
+Use the [development guide](development.md) to set up Nix, OpenBao,
 Pitchfork, and the local database. From `nix develop`, run:
 
 ```bash

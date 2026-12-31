@@ -325,6 +325,23 @@ Pitchfork starts PostgreSQL and the local Ricochet relay; `migrate` applies
 pending migrations. Open `http://localhost:3000`.
 Keep this terminal open while the app runs.
 
+PostHog analytics is off locally by default. To test it, edit the ignored
+`public/_kennel/env.local.json` file created by `pnpm run dev`, using a public
+project key and host for a test project:
+
+```json
+{
+  "PUBLIC_POSTHOG_KEY": "your-test-project-key",
+  "PUBLIC_POSTHOG_HOST": "your-test-project-host"
+}
+```
+
+Replace both placeholders with your test project's values; the host must be an
+HTTP or HTTPS URL. Refresh the browser after changing the file. Set it to `{}` to disable analytics;
+the dev command preserves existing contents. Do not put personal API keys or
+other secrets in this browser-readable file. Production uses Kennel's public
+configuration, while PR previews have analytics disabled.
+
 To inspect or stop services, stop the Next server with Ctrl+C, then run:
 
 ```bash

@@ -359,12 +359,29 @@ environment by profile. Kennel supplies `DATABASE_URL`, `PORT`, and `APP_URL` at
 Study signs in with ScottyLabs Keycloak through Ricochet. The existing
 `AUTH_SECRET` protects the short-lived sign-in flow cookie. Configure a separate random 32-byte secret in OpenBao for each environment and keep it consistent across that environment's running instances. Switching to this authentication implementation requires users to sign in again; existing account links and user data remain in place. Active sessions are renewed for seven days, with renewal at most once a day.
 
-PostHog analytics is optional locally. Without `NEXT_PUBLIC_POSTHOG_KEY`, the
-app skips analytics captures. When configured, Next.js requires public analytics settings at build time.
+PostHog analytics is disabled by default locally and in PR previews. Production
+reads its public project key and host from Kennel's `/_kennel/env.json` after
+the page opens; events before initialization may be missed. These values are
+browser-readable and must never contain personal API keys or secrets.
 
-Only `src/env.js` may read the environment at runtime. Next inlines any direct
-`process.env.FOO` at build time, so a value read that way in a component or
-route handler is whatever it was during the build, not during the request.
+To opt in locally, first run `pnpm run dev` once to create the ignored
+`public/_kennel/env.local.json` file. Edit it to contain the public key and host
+for a PostHog project intended for testing, then refresh the page:
+
+```json
+{
+  "PUBLIC_POSTHOG_KEY": "your-test-project-key",
+  "PUBLIC_POSTHOG_HOST": "your-test-project-host"
+}
+```
+
+Replace both placeholders with your test project's values; the host must be an
+HTTP or HTTPS URL. Use `{}` to disable local analytics again. The file is not overwritten on later
+starts. Sending local activity to the production project would mix test events
+into production analytics.
+
+Server configuration is validated in `src/env.js`. Browser-facing PostHog
+configuration is loaded at runtime rather than inlined by Next at build time.
 
 OpenBao provides the shared development settings. If you use a local `.env` for personal values, keep it private and check the configured provider precedence before relying on it.
 

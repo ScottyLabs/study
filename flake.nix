@@ -175,11 +175,6 @@
                   DATABASE_URL = "postgresql://localhost:5432/build";
                   AUTH_SECRET = "build-placeholder-not-a-runtime-secret";
 
-                  # We need to find a general way to handle these kind of env vars, prolly hide them behind the backend
-                  NEXT_PUBLIC_POSTHOG_KEY = "phc_IJNs9U2sDlLIoQgfTC5sq2sCSXL4HB0Er9AmGG0Aoqi"; # gitleaks:allow
-                  NEXT_PUBLIC_POSTHOG_HOST = "https://us.i.posthog.com";
-                  NEXT_PUBLIC_CALENDAR_CLIENT_ID = "588552119886-3ro6nh2vgjslui03i19lfo9i6dj8mv2n.apps.googleusercontent.com";
-
                   NEXT_TELEMETRY_DISABLED = "1";
                 };
 

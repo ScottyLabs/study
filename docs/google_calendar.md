@@ -69,9 +69,8 @@ Setup:
    register individual PR preview origins for this server-initiated flow.
 1. Ensure Ricochet allows the production and preview hosts. Local development
    uses its loopback configuration and a Google-registered local relay URL.
-1. Keep the existing `NEXT_PUBLIC_CALENDAR_CLIENT_ID`; the server reuses it.
-   `CALENDAR_CLIENT_ID` is an optional override if a separate server client is
-   needed. Set `CALENDAR_CLIENT_SECRET` for that same OAuth client and
+1. Set `CALENDAR_CLIENT_ID` to the existing Google OAuth client ID and set
+   `CALENDAR_CLIENT_SECRET` for that same OAuth client and
    `CALENDAR_TOKEN_ENCRYPTION_KEY` through secretspec/OpenBao for each environment.
    The encryption key is 32 random bytes encoded as 64 hexadecimal characters;
    generate it with `openssl rand -hex 32`. Keep it stable across redeployments.

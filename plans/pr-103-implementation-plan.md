@@ -8,6 +8,16 @@ including the developer's answers there. Update it as evidence and decisions
 arrive; the sequence and implementation may change. The CI branch was merged
 as PR #111; future branch names remain proposals.
 
+**Current status:** PR #125, the combined Kennel and pnpm migration, was
+merged and deployed. The lead confirmed production sign-in, retained profile
+details, and creation of a group that appeared in Google Calendar. These checks
+confirm those observed flows; they do not establish backup or restore readiness.
+Kennel's intermittent service replacement failure and missing PR comment were
+identified as platform issues for the DevOps team. The next planned work is the
+separate public-configuration investigation and PR in workstream 3A. Next 16,
+Zod, the OIDC authentication replacement, several focused dependency updates,
+and Railway workflow removal were also merged; lint cleanup remains last.
+
 **Current branch and verification constraints, December 23:** Kennel research
 is on `research-kennel-migration`, stacked on `upgrade-zod-4` (`9f381f3`),
 which is stacked on `upgrade-next-16` (`519b8ce`). ScottyLabs sign-in is down:
@@ -25,7 +35,7 @@ branch is still an unfinished checkpoint: finish the cache, development setup,
 and verification before treating its PR as ready. Confirm preview behavior and
 production data safeguards before merging the Kennel migration.
 
-**Latest direction:** the lead reports that the Next 16 and Zod PRs merged
+**Earlier direction:** the lead reports that the Next 16 and Zod PRs merged
 without additional changes and local `main` was pulled. On this checkout,
 `main` points at `9f381f3` and is an ancestor of the Kennel checkpoint, so no
 rebase is needed. Continue in order: implement and test a writable Next cache,
@@ -2273,19 +2283,262 @@ actual shell and Nix build still needs verification.
 
 ## Workstream 3A: adopt Kennel public configuration
 
-**Status: lead-approved separate follow-up PR immediately after the combined
-Kennel/pnpm PR.** Keep current Next build-time public settings in the Kennel PR
-and verify the existing behavior there. Afterward, branch from the verified
-Kennel branch if the PR is not yet merged, or from updated `main` after merge;
-preserve Next -> Zod -> Kennel -> public-configuration PR order. Revalidate after
-any parent changes. This workstream does not approve changing Better Auth or
-exposing any secrets.
+**Status: next planned workstream.** The combined Kennel/pnpm PR has merged;
+start this separate investigation and subsequent focused PR from updated `main`.
+The lead approved the sequence, not the implementation decisions below. The
+OIDC authentication replacement has also merged; preserve its behavior and do
+not expose any secrets.
 
 Kennel's [public-values guide](https://docs.kennel.scottylabs.org/guides/deploying/#public-values)
 describes public `PUBLIC_*` entries and a `[scopes.public]` list in
 `secretspec.toml`, served as `/_kennel/env.json` to frameworks such as Next.
 Only browser-safe values belong there. The guide also describes a local
 development copy; verify behavior with the actual pinned Kennel version.
+
+### Initial research and decisions
+
+**Current state:** the app uses `NEXT_PUBLIC_POSTHOG_KEY` and
+`NEXT_PUBLIC_POSTHOG_HOST` only in the browser analytics provider. The Nix
+package supplies both during the Next build, so the same built artifact uses
+the same analytics project and host in preview and production. Local analytics
+is optional when the key is absent. The provider initializes PostHog in an
+effect and `usePostHog()` returns no client until initialization succeeds;
+group actions still work when analytics is unavailable. Existing provider tests
+mock PostHog and cover a configured key and an absent key; they do not verify
+real delivery or a configuration-fetch failure.
+
+Calendar differs: its client ID is used by the server with server-only secrets;
+no active browser code reads it. The identifier itself is public, but that is
+not a reason to add it to Kennel's browser-readable scope. The former
+public-prefixed name and Nix build fallback are being removed in favor of the
+server's `CALENDAR_CLIENT_ID`. The lead reports setting that value in every
+OpenBao profile. Verify local resolution and packaged-server behavior and check
+preview and production after deployment. Keep the Calendar client secret and
+token-encryption key server-only. Old Calendar API key references found in tests
+and historical docs are not active app consumers.
+
+**Platform behavior:** Kennel's guide prescribes `PUBLIC_` names in
+`[scopes.public]`, with a JSON file served at `/_kennel/env.json` ahead of the
+application and a committed `public/_kennel/env.json` for non-Svelte local
+development. The production URL currently responds with a JSON object with no
+keys and `Cache-Control: no-cache`; an empty object is expected because Study
+does not declare a public scope. The configured infrastructure's Kennel server
+source builds the endpoint from the resolved scope and places a proxy route in
+front of the app. Study's flake pins a separate Kennel module revision; neither
+pin by itself proves the currently running server revision. Test real preview
+and production behavior for the new declarations. The endpoint is public:
+only values intentionally visible to anyone may be listed. A checked-in local
+file is also packaged and must contain no secrets.
+
+Next's installed environment-variable guide confirms that direct
+`NEXT_PUBLIC_*` references in client bundles are fixed at build time. Runtime
+JSON can instead provide browser-safe values per environment without rebuilding
+the app. It also creates a network and initialization dependency: while the
+request is pending or if it fails, analytics may be unavailable and early
+events may be missed. Preserve app usability and explicitly decide whether to
+retry or buffer events; do not silently claim delivery. The existing PostHog
+readiness guard provides a starting point but is not a runtime-config loader.
+Validate response shape and URL handling, handle non-JSON/HTTP failure and
+timeouts, and do not change auth, Calendar or SSR/hydration behavior.
+
+**Lead choices:** if public configuration cannot be loaded or validated, keep
+Study usable, skip analytics, and provide a useful non-sensitive diagnostic.
+Disable analytics in PR previews. Disable it by default locally and provide a
+way to opt in. Production should retain its existing analytics project unless
+the lead decides otherwise. Investigate renaming the server-side Calendar
+client ID within this PR; that is authorization to research the change, not to
+remove the fallback before the affected profile setup and rollout are decided.
+Decide and document how a developer opts in locally without risking accidental
+commits, how preview's intentionally absent key is distinguished from an
+unexpected production configuration failure, and how production public values
+are provisioned and verified before removing the current build-time settings.
+
+**Analytics environment trade-offs:**
+
+| Option | Advantages | Costs and limitations |
+| --- | --- | --- |
+| Same PostHog project everywhere analytics is enabled | Preserves today's deployed behavior and existing dashboards; simplest account setup. | Preview and production events and users mix. Filtering by host or a reliably set environment property can separate views, but does not prevent test data being collected and requires filters to be applied correctly. |
+| Separate production and non-production projects | Keeps local/preview test data outside production insights and allows real end-to-end analytics tests. PostHog recommends separate environment projects. | Needs another project, a project token and profile setup; PostHog documents that its free plan includes one project. Check Study's actual plan and account permissions rather than assuming another project is available. Project-scoped settings, dashboards, and feature flags may need separate configuration. Usage across projects shares the organization's allowance and bill. |
+| Production project only, analytics off in preview/local | Keeps test data out of production without an additional project. | Cannot verify real PostHog delivery or environment-specific analytics settings on preview/local; only mocked tests and a production smoke test can cover those flows. |
+
+The [PostHog projects guide](https://posthog.com/docs/settings/projects) and
+[multiple-environments guide](https://posthog.com/tutorials/multiple-environments)
+describe project isolation and filtering. Study currently uses explicit capture
+events; this repository search did not find application use of PostHog feature
+flags, so don't assume extra flag setup is needed today. Browser analytics may
+include automatic events depending on PostHog configuration; inspect current
+account behavior before promising that event labels alone isolate all data.
+
+**Local setup trade-offs:** a committed empty development JSON makes first run
+simple and avoids generating analytics data by default, but a developer needs a
+clear opt-in mechanism to test delivery. A committed JSON pointing to a
+non-production project allows immediate verification but sends test traffic
+whenever the app is used and requires that project to exist. Pointing local
+development at production requires no additional project but contaminates
+production data. Public project tokens are publishable browser configuration;
+personal API keys and other secrets must never be placed in the file. If opt-in
+requires editing the tracked local file, that produces an accidental commit
+risk; research an explicit ignored or generated override before selecting a
+mechanism, while keeping Kennel's documented local behavior.
+
+**Decisions still pending:**
+
+1. **Local opt-in mechanism:** compare a documented ignored/generated override
+   with other approaches compatible with Kennel's static development file;
+   choose only after demonstrating that it reliably affects the local app and
+   cannot replace the deployed endpoint.
+2. **Production public-value provisioning:** evaluate supported profile
+   defaults versus explicit OpenBao entries, including handling a deliberately
+   disabled preview without a failed deployment and reporting unexpected
+   missing production values.
+3. **Calendar verification:** identify a safe, non-destructive way to set and
+   verify `CALENDAR_CLIENT_ID` in every required profile and test the actual
+   Nix package. No browser exposure is intended. Existing tests cover the
+   override and old-name fallback; add real bundled-server tests because
+   source-level tests alone do not prove the packaged runtime's effective value.
+
+**Production PostHog provisioning options:** (A) put the browser-safe production
+project key and host in the production profile as `secretspec.toml` defaults;
+this retains reviewable, version-controlled configuration and does not require
+a new OpenBao entry, but changing the checked-in default requires a PR and
+deployment. (B) declare them in the profile and store their values in OpenBao;
+this centralizes settings and can permit a value change without rebuilding the
+app, but requires access and per-profile setup and the value changes are not
+reviewed through Study's Git history. The configured server source refreshes
+resolved public values, but the active deployment's behavior and timing must be
+verified, and a browser that loaded configuration once may need to reload the
+page. Neither option turns the browser-visible project key into a secret; never
+place a PostHog personal API key in public configuration or source. SecretSpec
+documents per-profile defaults and provider resolution; confirm the exact
+pinned/runtime behavior, including any existing OpenBao value overriding a
+repository default, before removing the existing working build settings.
+Production data must continue reaching the existing project; preview/local
+analytics must remain disabled by default. Missing required public values can
+fail Kennel's secret resolution during deployment, so test that deliberately
+disabled profiles deploy successfully. The lead requested these trade-offs
+before choosing an option.
+
+**Calendar rename research:** this is a configuration-name change, not a
+request for a new Google OAuth client. The former public-prefixed fallback is
+being removed. The lead reports setting the existing client ID under
+`CALENDAR_CLIENT_ID` in the dev, preview and prod profiles. Verify that it
+matches the configured client secret through actual Calendar flows without
+printing secret values or tokens. If the ID is missing while the other Calendar credentials
+are present, existing environment validation rejects the incomplete
+configuration, so an uncoordinated rename can prevent the app from starting.
+If Calendar is deliberately disabled with all Calendar credentials absent,
+preserve that supported behavior unless the lead decides otherwise.
+
+**Lead choice:** provision and verify `CALENDAR_CLIENT_ID` in dev, preview and
+production first, then remove the old name and fallback in this PR. This keeps
+the final configuration simple but depends on complete setup before deployment;
+preserve old OpenBao settings as needed for rollback without retaining the old
+name in the updated code. Verify existing rollback requirements and test a
+packaged runtime against distinct synthetic build-time and runtime client IDs.
+Do not change the Calendar token-encryption key or intentionally revoke existing
+Google connections.
+
+**Calendar implementation authorized:** the lead reports setting the existing
+client ID under `CALENDAR_CLIENT_ID` in all three OpenBao profiles and directed
+removal of the old name, build value, and fallback. Remove the old declaration
+and references from active code, tests and contributor documentation; preserve
+the optional Calendar behavior and server-side credential validation. Verify
+the local resolved value without logging it, run unit and integration tests,
+and verify that a built server reads the runtime value. The reported preview
+and production configuration still requires deployment verification.
+
+**Calendar implementation verification:** the old public-prefixed declaration,
+build input, fallback, active documentation and test references were removed.
+The local development shell resolves a nonempty `CALENDAR_CLIENT_ID` without
+printing it. Calendar environment tests, all 201 unit tests, all 12 disposable
+PostgreSQL integration tests, TypeScript and a production build passed. A
+built standalone server started with synthetic settings rejected missing
+Calendar ID plus configured credentials and accepted a runtime ID; this proves
+the tested configuration behavior without using real database data, but is not
+a real Google OAuth or deployed package test. An x86-64 Linux Nix package build
+could not run on the Apple Silicon macOS host because no Linux builder was
+available; Docker was not running. Verify the actual Nix build in nixbot and
+exercise Calendar on the deployed preview and production. No OpenBao values were
+deleted; preserve rollback until the rollout is confirmed.
+
+**PostHog source guidance:** Kennel's pinned secrets guide uses OpenBao as the
+normal shared provider and directs browser-readable values into the public
+scope. Its deployment guide also documents profile defaults for public values.
+Both are supported; OpenBao is consistent with the shared-provider workflow and
+the lead prefers centralized environment settings. Await the lead's final choice
+before implementing the PostHog configuration.
+
+**PostHog OpenBao setup:** the lead added the current Next-prefixed PostHog key
+and host to the SecretSpec default profile and reports configuring both in dev,
+preview and production. These declarations do not yet define a public scope or
+change the existing built-in analytics settings. Kennel's guide instead names
+public values with the `PUBLIC_` prefix; investigate direct OpenBao names versus
+supported references to the values already stored before choosing a migration.
+Regardless of storage, enforce the lead's choice that preview and local
+analytics are disabled by default. With the current code, a fresh local shell
+that injects the Next-prefixed key may enable analytics during `next dev`, so do
+not mistake the present state for the completed design. Do not remove or change
+the lead's declarations or OpenBao entries until the naming decision is made.
+The lead subsequently chose Kennel's `PUBLIC_POSTHOG_KEY` and
+`PUBLIC_POSTHOG_HOST` names and will add the same values to OpenBao under those
+names. Investigate production-only scope resolution using synthetic profiles;
+the presence of values in preview/dev OpenBao must not enable analytics there.
+Keep the earlier values for rollback until the new deployment is verified.
+
+**Synthetic SecretSpec test:** with SecretSpec 0.21.1 from Study's development
+shell and a disposable dotenv provider containing both synthetic keys,
+declaring the public PostHog keys only in the prod profile and listing them in
+the public scope returned both names for prod and an empty object for preview
+and dev. This supports the production-only approach without deleting other
+profiles' stored values. The configured Kennel server uses SecretSpec 0.22;
+verify the actual server and real preview as well. The lead also chose an
+ignored local configuration file for opt-in; its creation and loading mechanism
+remain under discussion. Configuration loading timing and confirmation that
+the new production OpenBao values are present are also pending.
+With those synthetic declarations marked optional, removing the synthetic key
+still resolved successfully and returned only the host; the application must
+detect partial configuration and skip initialization with a diagnostic. Repeat
+the missing-key test with the actual pinned server behavior before assuming it
+cannot affect deployment.
+
+**Implementation decisions:** the lead reports adding both `PUBLIC_` values to
+production OpenBao. Load public configuration in the browser after the page
+opens, accepting that events before initialization can be missed. The normal
+`pnpm dev` command may create an empty ignored local analytics JSON file when
+absent, without overwriting developer settings. The browser uses that file for
+development and Kennel's same-origin JSON endpoint in deployed builds. Declare
+the two public values as optional in the production profile and public scope;
+preview and dev profiles must not resolve them even if OpenBao contains values.
+An empty object means analytics is intentionally disabled; malformed, partial,
+unreachable or timed-out configuration must produce a diagnostic and leave the
+app usable. Keep configuration values and personal API keys out of logs. Test
+local file creation and preservation, initialization and failure paths, and
+profile isolation. Verify live preview and production configuration separately.
+
+**Implementation progress:** production-only optional PostHog declarations
+and the public scope are in place. The old PostHog build inputs have been
+removed; the provider fetches runtime configuration after rendering and leaves
+analytics off for empty, invalid or unavailable configuration. `pnpm dev`
+creates an ignored empty local JSON only when absent. Production OpenBao values
+resolved and matched the prior build's public settings without displaying them;
+the actual preview profile resolved neither PostHog setting. A separate-port
+local development server returned the ignored empty file and homepage HTTP 200.
+The final suite passed 211 unit and 12 disposable-DB integration tests, plus
+typechecking and a production build. After the lead confirmed the documentation
+moves and the affected links were fixed, `nix run .#ci` passed 329 links, OSV
+and Semgrep locally.
+New files remain untracked and must be included before a Git-based Nix build or
+CI run can fully verify them. The x86-64 Linux package, real preview, production
+analytics delivery and actual Calendar flows remain to be checked.
+
+Before implementing, map the exact values, defaults and providers for dev,
+preview and production, without printing secrets; determine how local opt-in
+works with the documented static file and whether any OpenBao setup is needed.
+Check whether a separate preview project exists if selected. Review startup,
+cache and reinitialization semantics and validate the same artifact with two
+different runtime configs. If profile configuration is missing, coordinate its
+setup before removing working build-time values. Keep the lead's choices and
+verification results current here.
 
 1. Inventory each current `NEXT_PUBLIC_*` use, its consumers, build-time and
    runtime behavior, and actual preview/production differences. Distinguish
