@@ -196,7 +196,7 @@ Repeat [full-feature testing](#8-verify-the-complete-feature) and [responsive te
 git push -u origin <your-branch-name>
 ```
 
-Open the repository at [git.cmu.dev/ScottyLabs/study](https://git.cmu.dev/ScottyLabs/study), select **Pull Requests**, and choose **New pull request**. Select the correct base (usually ScottyLabs:main) and compare (ScottyLabs:<your-branch-name>) branches, fill out the PR template, and link the issue using `Closes #` followed by its number. Summarize the change, the checks you ran, and any remaining limitations in the PR. Open the PR before testing its preview.
+Open the repository at [git.cmu.dev/ScottyLabs/study](https://git.cmu.dev/ScottyLabs/study), select **Pull Requests**, and choose **New pull request**. Select the correct base (usually ScottyLabs:main) and compare (ScottyLabs:[your-branch-name]) branches, fill out the PR template, and link the issue using `Closes #` followed by its number. Summarize the change, the checks you ran, and any remaining limitations in the PR. Open the PR before testing its preview.
 
 The `Test` workflow runs only for pull-request events, not ordinary pushes: unit tests run first, followed by integration tests only if unit tests pass. Pushing further commits to the open PR updates it and runs the workflow again. The workflow generally takes ~5 minutes, but may take longer if other PRs are queued.
 
@@ -204,7 +204,7 @@ Nixbot and the shared CI workflow run additional platform checks. Kennel deploys
 
 ### 12. Test the PR preview
 
-Find the preview URL in the deployment status or PR comment once the preview is ready. Test the feature there thoroughly, including on multiple screen sizes. If a preview or check fails, investigate it before requesting review.
+Find the preview URL in the deployment status or PR comment once the preview is ready. If no comment is added, try this url with the number of your PR (not issue number): https://study-web-pr-[number].scottylabs.net/feed. Test the feature there thoroughly, including on multiple screen sizes. If a preview or check fails, investigate it before requesting review.
 
 Kennel provisions a PostgreSQL database for the preview and the service applies migrations at startup. Preview testing can reveal issues that local testing misses, such as different environment variables or authentication configuration.
 

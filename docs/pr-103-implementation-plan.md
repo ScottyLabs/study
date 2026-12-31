@@ -2904,6 +2904,93 @@ systemd unit, before the new service can be started; it does not establish
 why the old unit remained loaded. Inspect platform behavior and available
 recovery options before making or recommending operational changes.
 
+**Deployment reliability and preview comments, December 30:** the later PR
+commit `d8442d8` deployed and the lead confirmed that the preview opened again.
+The preceding `UnitExists` error is a platform deployment failure, not a failed
+Study test. The changed commit was documentation-only; that makes a change in
+the app an unlikely explanation, but does not identify the exact systemd cause.
+At 19:28 local time an earlier replacement stopped the service, whose process
+exited with status 143 and was marked failed, before a new service started.
+That successful replacement does not establish the unit state at the later
+19:46 failure.
+
+The public infrastructure configuration pins Kennel server source at
+`259b38a7dcebc53a6d6cbec2d644ab1950e2c679`; the revision actually running on
+the host has not been independently confirmed. In that source, Kennel stops the
+old transient unit, waits for its stop job, resets failed state, and starts a
+new transient unit with the same name. It does not check the stop job's result,
+continues after a stop timeout, and does not confirm that the old unit has been
+unloaded before creating the replacement. Stopping and unloading are distinct:
+[systemd's unit documentation](https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html#Unit%20Garbage%20Collection)
+describes several reasons a unit can remain loaded. A timing issue, a retained
+failed unit, a competing deployment, or a conflicting unit file are possible;
+the evidence does not distinguish them. Kennel stops the old service before the
+new one is healthy, so a failed replacement can leave preview or production
+unavailable.
+
+Before choosing a platform change, confirm the running Kennel revision and
+inspect the service and Kennel logs around the failure. Evaluate a focused
+stop-and-start hardening fix (handle failed stop jobs and timeouts, confirm unit
+release, and use bounded retries only for a confirmed name conflict) against a
+larger rollout design that starts a separate candidate, checks health, switches
+traffic, and only then retires the old service. The latter needs careful design:
+the current unit name also determines the service's system user and port, and
+database access, migration compatibility, concurrent deploys and rollback must
+continue to work. Neither approach is implemented or verified. Reproduce and
+test first deployment, repeated replacements, stop failures, persistent unit
+conflicts and overlapping deploys on an isolated real Linux/systemd environment;
+verify failure handling and production rollback as well as healthy previews.
+
+The [Kennel preview guide](https://docs.kennel.scottylabs.org/guides/previews/)
+specifies a sticky PR comment after successful deployment and a Forgejo token
+with `write:issue` permission. PR #125 has no such comment, and the inspected
+commit also lacks the `kennel/deploy` status expected from the configured source.
+The public infrastructure declares a token file, but that does not prove the
+running server has a working token, sufficient permissions, correct project
+ownership metadata, or the expected revision. Inspect Kennel logs for failed
+comment/status requests and confirm the running configuration without exposing
+the token. Restore and verify creation and update of a single comment through
+the supported platform mechanism; do not assume a Study workflow workaround is
+needed. The missing comment and the unit failure are separate symptoms whose
+relationship has not been established.
+
+**Fuller Grafana logs:** the lead subsequently found that Kennel logged a stop
+timeout immediately before the failed deployment's `UnitExists` error. Kennel
+then attempted to restart the unit twice; each attempt also timed out and hit
+`UnitExists`. The logs confirm that the timeout preceded the name conflict;
+they do not show why the stop job timed out or why the unit remained loaded.
+
+Both the first successful deployment and the later recovery deployment logged
+`failed to post PR deployment comment`, reporting an error decoding the
+Forgejo comments API response. The configured server source requests and
+deserializes the existing comments before creating or editing the sticky
+comment; if the running revision matches, this occurs during that read, before
+creating the comment. An unauthenticated read of the endpoint currently returns
+an empty JSON array, which is valid for the configured source. This does not
+establish what the host received with its credentials at deployment time.
+Investigate response status, content type, redirect destination and the nested
+decode error safely; do not log tokens or full potentially private response
+bodies. Confirm the deployed revision, reproduce with representative Forgejo
+responses, and test comment creation and update after a platform fix.
+
+**Additional Grafana evidence:** immediately before the recovery deploy, Kennel
+repeatedly logged `unit crash-looping; leaving stopped until redeployed` for the
+Study preview, with an empty result and zero restarts. In the configured
+Kennel server source, the reconciler emits this message for any unit in the
+systemd `failed` state, not only a verified crash loop, and leaves it stopped.
+The same source requests the service-specific `Result` and `NRestarts`
+properties through the generic Unit interface and silently defaults on read
+errors. Investigate reading these properties from the Service interface and
+accurately distinguishing an actual crash loop from a failed rollout. These
+logs explain why the service was not automatically recovered, but do not prove
+that the Study app crashed, why the original unit remained loaded, or which
+revision is running. Verify the diagnosis and any recovery policy using a real
+systemd test; avoid unsafe automatic retries for genuinely crashing services.
+
+The earlier preview-unit query returned no lines; obtain systemd journal details
+from the affected time if available. Do not infer a permanent fragment file or
+the exact response format from the current logs.
+
 **PR #125 review decisions:** the lead chose to keep the CI Prisma-engine
 version check, ignored `.scottylabs` state, Apple Silicon target, Kennel flake
 inputs, packaged-server script, feed test and privacy-page edits. Remove the
